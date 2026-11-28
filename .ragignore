@@ -1,0 +1,13 @@
+# RAG ignore - same syntax as .gitignore
+__pycache__
+*.pyc
+.venv
+venv
+.git
+node_modules
+.DS_Store
+*.tmp
+skeleton/02_processing
+skeleton/03_dataset
+output
+.chroma

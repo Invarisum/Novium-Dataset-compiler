@@ -1,0 +1,54 @@
+name: RAG Engine CI
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+jobs:
+  test:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          # optional deps for full test suite
+          pip install pymupdf pytesseract sentence-transformers chromadb pyarrow faster-whisper ebooklib watchdog tkinterdnd2
+
+      - name: Build C++ module
+        run: |
+          cd cpp
+          .\build.bat
+
+      - name: Run tests
+        run: |
+          python -m pytest tests/ -v
+
+  lint:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install linter
+        run: pip install ruff
+      - name: Lint
+        run: ruff check rag_engine/ tests/
+      - name: Type check (pyright)
+        run: pip install pyright && pyright rag_engine/

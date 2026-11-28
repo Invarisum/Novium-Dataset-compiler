@@ -1,0 +1,77 @@
+# Byte-compiled / optimized / DLLs
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+*.dll
+*.exe
+!libwinpthread-1.dll
+*.lib
+*.exp
+
+# C++ build
+cpp/build/
+cpp/*.o
+cpp/*.obj
+*.out
+
+# Virtual envs
+.venv/
+venv/
+env/
+ENV/
+.env/
+.conda/
+
+# Datasets & outputs — never commit large blobs
+output/
+skeleton/03_dataset/
+skeleton/02_processing/
+ingest/
+01_drop_here/
+03_dataset/
+02_processing/
+*.db
+*.parquet
+*.npy
+*.faiss
+*.chroma/
+chroma_db/
+output/.rag_state.json
+skeleton/.rag_state.json
+.emb_cache.json
+.rag_state.json
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+.tox/
+
+# Logs & temp
+*.log
+*.tmp
+temp/
+tmp/
+logs/
+
+# Secrets
+*.key
+*.pem
+secrets.toml
+config.local.json

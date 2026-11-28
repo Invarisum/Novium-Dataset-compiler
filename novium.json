@@ -1,0 +1,41 @@
+{
+  "name": "novium_rag_compiler",
+  "version": "1.0.0",
+  "edition": "2024",
+  "kind": "dataset",
+  "description": "Novium RAG dataset compiler \u2014 ingest, chunk, embed, and export vector datasets",
+  "license": "MIT",
+  "authors": [
+    "Novium Team"
+  ],
+  "python_dependencies": {},
+  "build": {
+    "target": "native",
+    "profile": "release",
+    "system": "python"
+  },
+  "requirements": {
+    "package_manager": "nupm",
+    "test_framework": "novium_stress",
+    "runtime": "novium_runtime",
+    "git": {
+      "commit_signing": "gpg",
+      "required": true
+    }
+  },
+  "ecosystem": {
+    "workspace": "..\\novium.workspace.json",
+    "role": "rag-dataset",
+    "stress": {
+      "suite": "rag",
+      "command": "python -m novium_stress --tier quick --only rag",
+      "report": "STRESS_REPORT.md"
+    },
+    "nupm": {
+      "install": "pip install -r requirements.txt",
+      "sync": "nupm workspace sync",
+      "stress": "nupm stress --path .",
+      "run": "python cli.py --help"
+    }
+  }
+}

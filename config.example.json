@@ -1,0 +1,12 @@
+{
+  "chunk_size": 800,
+  "chunk_overlap": 150,
+  "chunk_mode": "recursive",
+  "embedding_model": "tfidf",
+  "embedding_batch": 64,
+  "output_formats": ["jsonl", "sqlite"],
+  "deduplicate": true,
+  "incremental": true,
+  "parallel_loaders": 4,
+  "max_file_mb": 200
+}

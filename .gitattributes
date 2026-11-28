@@ -1,0 +1,58 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Explicit line endings for cross-platform
+*.py text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.ini text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.bmp binary
+*.tiff binary
+*.heic binary
+*.pdf binary
+*.docx binary
+*.pptx binary
+*.xlsx binary
+*.xls binary
+*.epub binary
+*.mp4 binary
+*.mkv binary
+*.avi binary
+*.mov binary
+*.mp3 binary
+*.wav binary
+*.pyd binary
+*.dll binary
+*.so binary
+*.db binary
+*.parquet binary
+*.npy binary
+
+# Linguist
+*.md linguist-documentation
+cpp/* linguist-language=C++
+rag_engine_cpp.* linguist-language=Python
+tests/* linguist-documentation=false
+
+# Diff
+*.csv diff
+*.json diff
+
+# Export ignore
+.gitattributes export-ignore
+.gitignore export-ignore
