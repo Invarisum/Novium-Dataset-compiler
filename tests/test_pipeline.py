@@ -1,4 +1,7 @@
 import pathlib, sys, tempfile, json, shutil
+
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from rag_engine.config import PipelineConfig
@@ -8,16 +11,15 @@ def make_fake_ingest(tmp):
     tmp = pathlib.Path(tmp)
     (tmp/"note.md").write_text("# Test\nHello RAG "*20, encoding="utf-8")
     (tmp/"code.py").write_text("def foo():\n    return 42\n\ndef bar(x):\n    return x*2\n", encoding="utf-8")
-    # xlsx
-    import openpyxl
+    # xlsx: openpyxl is an optional extra -- skip only this test if missing.
+    openpyxl = pytest.importorskip("openpyxl")
     wb=openpyxl.Workbook(); ws=wb.active
     ws["A1"]="Name"; ws["B1"]="Value"; ws["A2"]="Alice"; ws["B2"]="42"; ws["A3"]="Bob"; ws["B3"]="99"
     wb.save(str(tmp/"t.xlsx"))
-    # docx
-    import docx
+    # docx / image fixtures are optional too, so missing extras skip cleanly.
+    docx = pytest.importorskip("docx")
     d=docx.Document(); d.add_paragraph("docx test with more content to exceed tiny filter threshold "*5); d.save(str(tmp/"t.docx"))
-    # image
-    from PIL import Image
+    Image = pytest.importorskip("PIL.Image")
     Image.new("RGB",(100,50),"white").save(str(tmp/"p.jpg"))
     return tmp
 
