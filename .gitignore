@@ -16,13 +16,23 @@ cpp/*.o
 cpp/*.obj
 *.out
 
+# Python packaging
+build/
+dist/
+*.egg-info/
+*.egg
+*.whl
+.eggs/
+
 # Virtual envs
 .venv/
 venv/
 env/
 ENV/
 .env/
+.env
 .conda/
+.python-version
 
 # Datasets & outputs — never commit large blobs
 output/
