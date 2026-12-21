@@ -14,7 +14,7 @@ scikit-learn>=1.3.0
 # optional - uncomment as needed
 # pymupdf>=1.23.0      # better pdf (faster + OCR fallback)
 # pytesseract>=0.3.10  # OCR for photos/screenshots + scanned PDFs
-# sentence-transformers>=2.5.0  # better embeddings (384-dim)
+# sentence-transformers>=2.5.0  # better embeddings (384-dim) + bge/minilm aliases
 # chromadb>=0.4.22     # vector DB
 # pyarrow>=14.0.0      # parquet / HF datasets
 # faster-whisper>=1.0.0  # video/audio transcription (needs ffmpeg)
@@ -22,4 +22,4 @@ scikit-learn>=1.3.0
 # watchdog>=3.0.0      # instant folder watch (else polling)
 # tkinterdnd2>=0.1.8   # drag & drop for desktop app
 # openai>=1.0.0        # openai embeddings
-# faiss-cpu>=1.7.4     # ANN search
+# faiss-cpu>=1.7.4     # ANN index export (--format faiss)

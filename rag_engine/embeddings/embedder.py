@@ -5,6 +5,12 @@ from tqdm import tqdm
 logger = logging.getLogger("rag_engine")
 TARGET_DIM = 384
 
+# local neural model aliases -> (hf model name, query prefix)
+ST_ALIASES = {
+    "bge": ("BAAI/bge-small-en-v1.5", "Represent this sentence for searching relevant passages: "),
+    "minilm": ("sentence-transformers/all-MiniLM-L6-v2", ""),
+}
+
 class Embedder:
     def __init__(self, model: str = "tfidf", model_name: str = "sentence-transformers/all-MiniLM-L6-v2", openai_model: str = "text-embedding-3-small", batch_size: int = 64, cache: bool = True):
         self.model = model
@@ -13,13 +19,24 @@ class Embedder:
         self.batch_size = batch_size
         self.cache = cache
         self._st_model = None
+        self._st_query_prefix = ""
         self._tfidf = None
         self._cache_path = pathlib.Path(".emb_cache.json")
         self._cache_dict = {}
         if cache and self._cache_path.exists():
             try: self._cache_dict=json.loads(self._cache_path.read_text(encoding="utf-8"))
             except: pass
-        if model == "sentence-transformers":
+        if model in ST_ALIASES:
+            alias_name, self._st_query_prefix = ST_ALIASES[model]
+            self.model_name = alias_name
+            try:
+                from sentence_transformers import SentenceTransformer
+                self._st_model = SentenceTransformer(alias_name)
+                logger.info(f"Loaded ST {alias_name} (alias={model})")
+            except Exception as e:
+                logger.warning(f"ST failed {e}, fallback tfidf")
+                self.model="tfidf"
+        elif model == "sentence-transformers":
             try:
                 from sentence_transformers import SentenceTransformer
                 self._st_model = SentenceTransformer(model_name)
@@ -90,12 +107,12 @@ class Embedder:
             return self._embed_uncached(texts)
 
     def _embed_uncached(self, texts: List[str]) -> List[List[float]]:
-        if self.model == "sentence-transformers" and self._st_model:
+        if self._st_model and (self.model in ST_ALIASES or self.model == "sentence-transformers"):
             vecs=[]
             for i in tqdm(range(0,len(texts), self.batch_size), desc="Embedding ST"):
                 batch=texts[i:i+self.batch_size]
                 v = self._st_model.encode(batch, show_progress_bar=False, normalize_embeddings=True)
-                vecs.extend([x.tolist() for x in v])
+                vecs.extend([x.tolist() if hasattr(x, "tolist") else [float(t) for t in x] for x in v])
             return vecs
         if self.model == "openai":
             try:
@@ -141,3 +158,15 @@ class Embedder:
             vec[idx]+=1.0
         n=math.sqrt(sum(x*x for x in vec)) or 1
         return [x/n for x in vec]
+
+    def embed_query(self, texts: List[str] | str) -> List[List[float]]:
+        """Query-side embedding — applies the model's retrieval prefix (BGE etc.).
+
+        Use this for queries when the corpus was embedded with `bge`/`minilm`;
+        document passages stay unprefixed.
+        """
+        if isinstance(texts, str):
+            texts = [texts]
+        if self.model in ST_ALIASES and self._st_query_prefix:
+            texts = [self._st_query_prefix + t for t in texts]
+        return self.embed(texts)

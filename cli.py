@@ -17,18 +17,19 @@ def load_config_file(p: pathlib.Path) -> dict:
     return {}
 
 def main():
-    ap = argparse.ArgumentParser(description="Universal RAG Dataset Engine — C++ accelerated, pick output .csv/.json/.md", formatter_class=argparse.ArgumentDefaultsHelpFormatter, epilog="Examples:  python cli.py -i ingest -o output --formats csv  |  python cli.py -i skeleton/01_drop_here --output my.csv --formats csv")
+    ap = argparse.ArgumentParser(description="Universal RAG Dataset Engine — C++ accelerated, output dataset (csv/json/md/...) or agent engram (memory pack + brain)", formatter_class=argparse.ArgumentDefaultsHelpFormatter, epilog="Examples:  python cli.py -i ingest -o output --formats csv  |  python cli.py -i skeleton/01_drop_here --formats engram  |  python cli.py -i ingest --formats jsonl faiss --embedding bge")
     ap.add_argument("--input", "-i", nargs="+", default=["ingest"], help="Input files/dirs/globs")
     ap.add_argument("--urls", nargs="*", default=[], help="URLs")
     ap.add_argument("--url-file", type=str, help="Text file with one URL per line")
     ap.add_argument("--output", "-o", default="output", help="Output dir OR file (if ends with .csv/.json/.md -> that file is used)")
-    ap.add_argument("--format", dest="formats", nargs="+", default=None, choices=["jsonl","json","csv","md","parquet","hf","chroma","bm25","sqlite","markdown"], help="Output formats — choose any of csv/json/md")
+    ap.add_argument("--format", dest="formats", nargs="+", default=None, choices=["jsonl","json","csv","md","parquet","hf","chroma","bm25","sqlite","markdown","engram","faiss"], help="Output formats — datasets (csv/json/md/jsonl/...) or engram (memory pack + brain.json)")
     ap.add_argument("--formats", nargs="+", default=None, help=argparse.SUPPRESS)
     ap.add_argument("--chunk-size", type=int, default=800)
     ap.add_argument("--chunk-overlap", type=int, default=150)
     ap.add_argument("--chunk-mode", choices=["recursive","token","semantic"], default="recursive")
-    ap.add_argument("--embedding", choices=["tfidf","sentence-transformers","openai","none"], default="tfidf")
+    ap.add_argument("--embedding", choices=["tfidf","bge","minilm","sentence-transformers","openai","none"], default="tfidf")
     ap.add_argument("--no-ocr", action="store_true")
+    ap.add_argument("--no-consolidate", action="store_true", help="Engram: skip consolidation (keep one engram per chunk)")
     ap.add_argument("--transcribe", action="store_true")
     ap.add_argument("--config", type=str, help="JSON/YAML config file")
     ap.add_argument("--incremental", action="store_true")
@@ -80,6 +81,7 @@ def main():
         output_file=output_file,
         enable_ocr=not args.no_ocr,
         enable_video_transcription=args.transcribe,
+        engram_consolidate=not args.no_consolidate,
         incremental=args.incremental or cfg_dict.get("incremental", True),
         deduplicate=not args.no_dedup,
         log_level=args.log,

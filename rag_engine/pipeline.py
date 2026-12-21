@@ -282,7 +282,7 @@ class RAGPipeline:
             if not formats_changed:
                 # check default outputs exist
                 for fmt in cur_formats:
-                    name_map={"jsonl":"rag_dataset.jsonl","json":"rag_dataset.json","csv":"rag_dataset.csv","md":"rag_dataset.md","parquet":"rag_dataset.parquet","sqlite":"rag_dataset.db"}
+                    name_map={"jsonl":"rag_dataset.jsonl","json":"rag_dataset.json","csv":"rag_dataset.csv","md":"rag_dataset.md","parquet":"rag_dataset.parquet","sqlite":"rag_dataset.db","engram":"engram_pack.jsonl","faiss":"rag_dataset.faiss"}
                     if fmt in name_map and not (out_dir/name_map[fmt]).exists():
                         formats_changed=True; break
             if not files_to_load and not self.config.url_list and not formats_changed and (out_dir/"manifest.json").exists():
@@ -361,6 +361,15 @@ class RAGPipeline:
         if "sqlite" in self.config.output_formats:
             from .vectorstore.exporter import export_sqlite
             export_sqlite(all_chunks, embeddings, out_dir / "rag_dataset.db")
+        if "faiss" in self.config.output_formats:
+            from .vectorstore.exporter import export_faiss
+            export_faiss(all_chunks, embeddings, out_dir)
+        engram_stats=None
+        if "engram" in self.config.output_formats:
+            from .engram.compiler import compile_engram
+            engram_stats = compile_engram(all_chunks, embeddings, out_dir,
+                                          consolidate=self.config.engram_consolidate,
+                                          assoc_k=self.config.engram_assoc_k)
 
         # manifest + stats
         by_type={}
@@ -378,7 +387,8 @@ class RAGPipeline:
             "est_tokens": token_est,
             "deduped": self.config.deduplicate,
             "incremental": self.config.incremental,
-            "config": {"chunk_size": self.config.chunk_size, "chunk_overlap": self.config.chunk_overlap, "chunk_mode": self.config.chunk_mode, "embedding_model": self.config.embedding_model},
+            "engrams": engram_stats.get("engrams") if engram_stats else None,
+            "config": {"chunk_size": self.config.chunk_size, "chunk_overlap": self.config.chunk_overlap, "chunk_mode": self.config.chunk_mode, "embedding_model": self.config.embedding_model, "engram_decay_days": self.config.engram_decay_days},
             "elapsed_sec": round(time.time()-t0,2),
             "built_at": now_iso(),
         }

@@ -205,3 +205,47 @@ def export_sqlite(chunks, embeddings, out_path: pathlib.Path):
 
 def export_bm25_jsonl(chunks, out_path: pathlib.Path):
     export_jsonl(chunks, None, out_path)
+
+def export_faiss(chunks, embeddings, out_dir: pathlib.Path, index_name: str = "rag_dataset", exact_threshold: int = 20000):
+    """FAISS ANN index (inner product on L2-normalized vectors = cosine).
+
+    Writes `<name>.faiss` + `<name>.faiss.meta.jsonl` (row -> chunk metadata).
+    Exact IndexFlatIP below `exact_threshold` rows, IVF above.
+    """
+    if not embeddings:
+        logger.warning("faiss export: no embeddings, skipping")
+        return
+    try:
+        import faiss, numpy as np
+    except ImportError:
+        logger.warning("faiss not installed (pip install faiss-cpu), skipping faiss export")
+        return
+    out_dir = pathlib.Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    vecs = np.asarray(embeddings, dtype="float32")
+    if vecs.ndim != 2 or vecs.shape[0] != len(chunks):
+        logger.warning(f"faiss export: embeddings shape {vecs.shape} != chunks {len(chunks)}, skipping")
+        return
+    faiss.normalize_L2(vecs)
+    n, d = vecs.shape
+    if n >= exact_threshold:
+        nlist = max(64, min(4096, int(4 * (n ** 0.5))))
+        quantizer = faiss.IndexFlatIP(d)
+        index = faiss.IndexIVFFlat(quantizer, d, nlist, faiss.METRIC_INNER_PRODUCT)
+        index.train(vecs)
+        index.add(vecs)
+        index.nprobe = min(16, nlist)
+        kind = f"ivf(nlist={nlist},nprobe={index.nprobe})"
+    else:
+        index = faiss.IndexFlatIP(d)
+        index.add(vecs)
+        kind = "flat(exact)"
+    faiss.write_index(index, str(out_dir / f"{index_name}.faiss"))
+    meta_path = out_dir / f"{index_name}.faiss.meta.jsonl"
+    tmp = meta_path.with_suffix(".tmp")
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        for i, c in enumerate(chunks):
+            f.write(json.dumps({"i": i, "id": c.id, "title": c.title, "source": c.source,
+                                "doc_type": c.doc_type, "chunk_index": c.chunk_index}, ensure_ascii=False) + "\n")
+    tmp.replace(meta_path)
+    logger.info(f"FAISS -> {out_dir / f'{index_name}.faiss'} ({n}x{d} {kind})")

@@ -13,11 +13,16 @@ class PipelineConfig:
     min_chunk_chars: int = 80      # smaller chunks merged
 
     # embeddings
-    embedding_model: str = "tfidf"  # tfidf | sentence-transformers | openai | none
+    embedding_model: str = "tfidf"  # tfidf | bge | minilm | sentence-transformers | openai | none
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
     openai_model: str = "text-embedding-3-small"
     embedding_batch: int = 64
     embedding_cache: bool = True
+
+    # engram (memory pack + brain)
+    engram_consolidate: bool = True  # merge near-duplicate traces into stronger engrams
+    engram_assoc_k: int = 8          # max associations per engram
+    engram_decay_days: float = 30.0  # recency half-life used by the retriever
 
     # io
     input_paths: list[Path] = field(default_factory=list)
@@ -51,9 +56,9 @@ class PipelineConfig:
         assert self.chunk_size > 100, "chunk_size too small"
         assert self.chunk_overlap < self.chunk_size, "overlap must be < chunk_size"
         assert self.chunk_mode in ("recursive","token","semantic"), "bad chunk_mode"
-        assert self.embedding_model in ("tfidf","sentence-transformers","openai","none"), "bad embedding_model"
+        assert self.embedding_model in ("tfidf","bge","minilm","sentence-transformers","openai","none"), "bad embedding_model"
         assert self.max_file_mb > 0
-        valid_formats={"jsonl","json","csv","md","markdown","parquet","hf","chroma","bm25","sqlite"}
+        valid_formats={"jsonl","json","csv","md","markdown","parquet","hf","chroma","bm25","sqlite","engram","faiss"}
         for f in self.output_formats:
             assert f in valid_formats, f"bad output format {f}, valid: {valid_formats}"
         if self.output_file:
