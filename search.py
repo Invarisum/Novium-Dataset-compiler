@@ -68,6 +68,8 @@ if __name__ == "__main__":
     if args:
         q = " ".join(args)
         hits = r.recall(q, k=5) if mode == "engram" else r.search(q, k=5)
+        if mode == "engram":
+            r.save()  # persist touch + reward signal for the scheduler's RL cycle
         _print_hits(mode, hits)
         sys.exit(0)
     while True:
@@ -75,4 +77,6 @@ if __name__ == "__main__":
         if q.lower() in ("exit", "quit", ""):
             break
         hits = r.recall(q, k=5) if mode == "engram" else r.search(q, k=5)
+        if mode == "engram":
+            r.save()
         _print_hits(mode, hits)

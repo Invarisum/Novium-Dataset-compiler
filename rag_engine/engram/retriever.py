@@ -98,6 +98,7 @@ class EngramRetriever:
                 e = item["engram"]
                 e["access_count"] = int(e.get("access_count", 0)) + 1
                 e["last_accessed"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                e["last_activation"] = item["activation"]  # RL reward signal for the scheduler
         return out
 
     # ---------- persistence ----------

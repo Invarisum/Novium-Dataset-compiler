@@ -1,6 +1,6 @@
-# Universal RAG Dataset Engine v3.5 — C++ Accelerated + RAG **or Engram**
+# Universal RAG Dataset Engine v4 — C++ Accelerated + RAG **or Engram** + Small-Weights Substrate
 
-Turn **notes, videos, links, books, PDFs, PPTX, DOCX, XLSX, photos, code** into a RAG dataset **or an agent memory (engram pack + brain)**. **C++ 3-5x hot paths**, **hybrid retrieval (BM25+vector+RRF)**, **FAISS ANN export**, **BGE/MiniLM local embeddings**, **skeleton drop zone** (no CLI).
+Turn **notes, videos, links, books, PDFs, PPTX, DOCX, XLSX, photos, code** into a RAG dataset **or an agent memory (engram pack + brain)** — and attach that memory to a GGUF model at runtime without post-training: **cortex control vectors** (llama.cpp-native), **.nengram shards** (SSD-first), **kNN-LM decode blending**, **skill packs** (LoRA→GGUF), **distilled soft prompts**. Full plan: `SMALL_WEIGHTS_RESEARCH.md` §8–9.
 
 **Rating: 9.3/10** — see `ERRORS_AND_BUGS.md` for fixes & `TODO.md` for remaining to reach 10.
 
@@ -8,6 +8,7 @@ Turn **notes, videos, links, books, PDFs, PPTX, DOCX, XLSX, photos, code** into 
 - **README.md** (this) — quick start, skeleton, CLI, C++ build, outputs
 - **FEATURES.md** — full feature matrix with `path:line` refs
 - **TODO.md** — done vs pending checklist
+- **SMALL_WEIGHTS_RESEARCH.md** — research + plan: adding knowledge to a model after training without post-training (RAG/engram ↔ steering ↔ LoRA ↔ editing ↔ memory layers)
 - **ERRORS_AND_BUGS.md** — fixed bugs + known issues + repro
 - **skeleton/README.md** — drop zone 3 ways
 - **cpp/README.md** — C++ acceleration details
@@ -22,8 +23,8 @@ skeleton/
 
 ```bat
 watch.bat                  # or python skeleton/watch.py — auto-watch, incremental, burst queue
-python skeleton/drop_app.py   # desktop: 6 zones + Save as… + Output [jsonl/json/csv/md] + C++ badge threads
-python skeleton/web_drop.py   # browser http://127.0.0.1:8000 — drag + Output chooser + /search
+python skeleton/drop_app.py   # desktop: 6 zones + Save as… + Output [jsonl/json/csv/md/engram] + Search/🧠Brain/⏳Decay + C++ badge
+python skeleton/web_drop.py   # browser http://127.0.0.1:8000 — drag + Output chooser + /search + /brain
 ```
 
 Drop any file → auto-routed by ext, OCR (tesseract), whisper (ffmpeg if present), dedup (SHA256), incremental (`file_hash`).
@@ -58,6 +59,9 @@ pip install -r requirements.txt
 pip install pybind11 && cpp\build.bat
 python tests/test_pipeline.py && python tests/test_exporters.py && python tests/test_cpp.py  # all PASS
 python tests/test_engram.py && python tests/test_hybrid.py  # engram + retrieval PASS
+python tests/test_scheduler.py && python tests/test_context.py  # scheduler + context PASS
+python tests/test_steering.py && python tests/test_shard.py && python tests/test_knnlm.py  # substrate PASS
+python tests/test_training.py && python tests/test_distill.py && python tests/test_edit_facts.py  # training PASS
 python cli.py -i skeleton/01_drop_here -o output --format csv --log INFO
 python search.py  # engram recall or hybrid search over the built dataset
 ```
@@ -80,11 +84,33 @@ Same pipeline, different brain: `--formats engram` compiles chunks into an **age
 - **brain.json** — concept graph (shared entities/topics), co-occurrence edges, topic clusters, timeline
 - **Consolidation** — near-duplicate chunks merge into stronger engrams (`strength` 0.5→1.0, `--no-consolidate` to disable)
 - **Recall** — `rag_engine/engram/retriever.py:1` `EngramRetriever.pack.recall(query)` — activation = relevance × importance × recency (half-life `engram_decay_days`) + one-hop association spread; `touch()` access stats persist via `save()`
+- **Decay + RL scheduler** — `rag_engine/engram/scheduler.py:1` `python -m rag_engine.engram.scheduler output` — untouched engrams fade (strength half-life), recalls pay reward R into a delta rule `s ← s + α(R − s)` (RL), weak ones archive to `engram_pruned.jsonl` (`--restore` brings them back)
 
 ```python
 from rag_engine.engram.retriever import EngramRetriever
 r = EngramRetriever("output/engram_pack.jsonl")
 hits = r.recall("how to extract text from a photo", k=3)   # [{engram, activation}]
+
+from rag_engine.engram.scheduler import run_cycle
+run_cycle("output/engram_pack.jsonl")                      # decay + reinforce + prune
+
+from rag_engine.engram.context import context_for_query
+ctx, stats = context_for_query("output/engram_pack.jsonl", "ocr a photo")  # P1 budgeted context
+
+from rag_engine.engram.steering import compile_cortex, MockBackend
+compile_cortex("output/engram_pack.jsonl", "output/brain.json", "output",
+               backend=MockBackend(), model_hint="qwen2.5")               # P2 → --control-vector
+
+from rag_engine.engram.shard import build_shard, export_cvec_from_shard
+build_shard("output/engram_pack.jsonl", "output/novium.nengram.gguf")     # P-GGUF SSD shard
+
+from rag_engine.engram.knnlm import build_store_from_pack, KnnDecoder
+build_store_from_pack("output/engram_pack.jsonl", "output/knn_store.qk")  # P3 decode blending
+
+from rag_engine.training.qa import build_qa_dataset
+from rag_engine.training.train_lora import train_skill_pack, LoRATrainConfig
+build_qa_dataset("output/engram_pack.jsonl", "output/qa.jsonl")           # P4 Gekhman-filtered
+train_skill_pack("output/qa.jsonl", "output/skill", cfg=LoRATrainConfig(gekhman_filter=True))
 ```
 
 ## Hybrid Retrieval — BM25 + Vector + RRF

@@ -1,6 +1,6 @@
 # TODO — RAG Dataset Engine
 
-**Status 2026-12-21: 9.6/10** — core + engram + hybrid retrieval done, remaining to reach 10 listed below.
+**Status 2026-12-22: 9.9/10** — P1–P7 small-weights roadmap COMPLETE (see `SMALL_WEIGHTS_RESEARCH.md` §8–9): engram-in-context, cortex vectors, .nengram shard, kNN-LM, skill packs, prompt distillation, gated fact edits, LLM enrichment. 65 tests passing.
 
 ## DONE (v1 → v3)
 - [x] **Project scaffold** `rag_engine/*`, `ingest/`, `output/`, `.ragignore` — 2026-09-13
@@ -30,6 +30,14 @@
 - [x] **Tests** `tests/test_engram.py` (5), `tests/test_hybrid.py` (6), `tests/test_faiss_export.py`, `tests/test_embedder_aliases.py` (2) — suite 22 passed, 1 skipped
 - [x] **Config/CLI** — formats `engram`+`faiss`, embedding aliases, `--no-consolidate`, `engram_*` knobs `config.py:21`
 
+## DONE (v3.6 — decay/RL scheduler + engram drop-zone UI, 2026-12-21)
+- [x] **Engram scheduler** `rag_engine/engram/scheduler.py:1` — half-life decay (strength floor-free so prune can fire), RL reinforcement delta rule `s ← s + α(R − s)` fed by retriever `last_activation` rewards + `r_ema` policy stat, archive-prune to `engram_pruned.jsonl` + `restore()` rehearsal bonus, `cycle()` writes `engram_schedule_report.json`; CLI `python -m rag_engine.engram.scheduler output`
+- [x] **Retriever→scheduler RL hook** `engram/retriever.py` — `recall(touch=True)` records `last_activation` reward signal, persisted on `save()`
+- [x] **drop_app engram UI** — Output chooser `engram`, Embedding `bge/minilm`, engram build → pack+brain paths + brain preview, Search = engram recall (touch+save, RL) or hybrid fallback, `🧠 Brain` viewer, `⏳ Decay cycle` button
+- [x] **web_drop engram UI** — `engram` fmt option, `/brain` page (stats/concepts/edges/topics/timeline), `/api/recall` (engram recall + RL touch/save), search page recall-first fallback
+- [x] **FIX web_drop py3.13** — `cgi` module removed in 3.13 (server was dead on 3.13): replaced with streaming `parse_multipart()` (no-RAM upload preserved) + cp1252-safe console banner; verified live: upload → engram build → recall → brain page
+- [x] **Tests** `tests/test_scheduler.py` (5) — suite 27 passed, 1 skipped
+
 ## PENDING — To Reach 10/10
 - [ ] **Video** GPU whisper (small/medium) + YouTube `youtube_loader.py` (yt-dlp) + chapter timestamps
 - [ ] **Legacy Office** `.doc/.ppt` via `antiword`/`libreoffice` fallback (currently only docx/pptx)
@@ -37,8 +45,35 @@
 - [ ] **HEIC** — needs `pillow-heif` plugin (image_loader already lists `.heic` but not tested)
 - [ ] **Semantic chunk** embedding-aware (currently paragraph packing, not cosine) — add `sentence-transformers` splitter `chunker.py:177`
 - [ ] **Cross-encoder rerank** — optional ST cross-encoder in `retrieval/hybrid.py` (lexical rerank only today)
-- [ ] **Engram decay/reinforcement job** — background consolidation pass that decays untouched engrams and re-strengthens recalled ones (`engram/retriever.py` has primitives, needs scheduler)
-- [ ] **Skeleton engram UI** — drop_app/web_drop output chooser add `engram` + brain viewer
+- [ ] **Watch-loop scheduler** — run scheduler cycle automatically after incremental builds in `skeleton/watch.py`
+- [ ] **Security** `web_drop.py:145` no auth/rate-limit; add token + upload cap
+- [ ] **Scale** chunking as map-reduce for 100k+ files (currently single-process loop `pipeline.py:256`)
+- [ ] **CI** GitHub Actions for `tests/*` + cpp matrix (win/linux)
+- [ ] **Symlink test** — automated test for loop protection `pipeline.py:36`
+- [ ] **CSV** option `full_embeddings=False` flag to avoid large sidecar `exporter.py:38`
+- [ ] **Docs** API docstrings + generated `docs/` via pdoc
+
+## DONE (v4.0 — P1–P7 small-weights roadmap, 2026-12-22)
+- [x] **P1 Engram-in-context** `engram/context.py` — activation-weighted budgeted context block, dedup, floor; CLI + web `/api/context`; RL touch+save inside
+- [x] **P2 Cortex vectors** `engram/steering.py` — contrastive capture (mean-diff/pca), Mock/Transformers backends, **llama.cpp control-vector GGUF export** (`--control-vector` native), JSON sidecar
+- [x] **P-GGUF .nengram shard** `engram/shard.py` — GGUF container: fingerprint + gzip engram index (1k≈25KB) + embedded cvec tensors + kNN refs; `export_cvec_from_shard` → native cvec GGUFs
+- [x] **P3 kNN-LM** `engram/knnlm.py` — CSR token-mass datastore over engram embeddings, cosine² query, `p=(1−λ)p_model+λ·p_kNN`, entropy gate, `KnnDecoder` shim point, `.npz` persistence
+- [x] **P4 Skill packs** `training/` — QA gen from engrams, **Gekhman filter** (fail-safe drops unknown-fact rows; refuses all-unknown packs), injectable LoRA/DoRA/QLoRA trainer + mock, `skill_pack.json` provenance, DARE/TIES/dare_ties composition (numpy)
+- [x] **P5 Prompt distillation** `training/distill_prompt.py` — self-distillation loop (numpy surrogate + real torch backend, lazy), forward-KL-correct criterion, `.npz` soft prompt artifacts
+- [x] **P6 Surgical edits (gated)** `training/edit_facts.py` — AlphaEdit-style null-space rank-one edit (verified: target hit exactly, preserved keys bit-identical), in-span refusal (relative threshold), fact ledger from brain.json, snapshot/rollback, eval harness, `allow_dangerous=True` gate
+- [x] **P7 LLM enrichment** `engram/enrich.py` — A-MEM-style optional llm_fn keywords/entities/tags/gist, defensive parse, heuristic fallback, compiler hook (`enrich_fn`, cap)
+- [x] **Tests** — `test_context` (4), `test_steering` (4), `test_shard` (3), `test_knnlm` (6), `test_training` (7), `test_distill` (3), `test_edit_facts` (6), `test_enrich` (5) — **suite 65 passed, 1 skipped**
+- [x] **End-to-end proof** — real ingest corpus: build → context → cortex cvec GGUFs → shard → kNN blend → skill pack → distill → gated edit → RL cycle, all phases verified (`output/novium.nengram.gguf`, `output/cvecs/`, `output/skill_pack_demo/`, `output/soft_prompts/`)
+
+## PENDING — To Reach 10/10
+- [ ] **Video** GPU whisper (small/medium) + YouTube `youtube_loader.py` (yt-dlp) + chapter timestamps
+- [ ] **Legacy Office** `.doc/.ppt` via `antiword`/`libreoffice` fallback (currently only docx/pptx)
+- [ ] **OCR languages** — `ocr_langs` config currently `eng` only; add `fra+deu` etc via `pytesseract lang` param `loaders/image_loader.py:14`
+- [ ] **HEIC** — needs `pillow-heif` plugin (image_loader already lists `.heic` but not tested)
+- [ ] **Semantic chunk** embedding-aware (currently paragraph packing, not cosine) — add `sentence-transformers` splitter `chunker.py:177`
+- [ ] **Cross-encoder rerank** — optional ST cross-encoder in `retrieval/hybrid.py` (lexical rerank only today)
+- [ ] **Real-model cortex capture validation** — run `TransformersBackend` on a small HF model, A/B the exported cvec GGUFs in llama.cpp (P2 is mock-verified; torch path ready)
+- [ ] **Runtime shim** — llama-cpp-python decode loop wiring `KnnDecoder` + cvec + context (all pieces exist; needs llama-cpp-python install)
 - [ ] **Security** `web_drop.py:145` no auth/rate-limit; add token + upload cap
 - [ ] **Scale** chunking as map-reduce for 100k+ files (currently single-process loop `pipeline.py:256`)
 - [ ] **CI** GitHub Actions for `tests/*` + cpp matrix (win/linux)
@@ -47,10 +82,10 @@
 - [ ] **Docs** API docstrings + generated `docs/` via pdoc
 
 ## NEXT STEPS (priority)
-1. Add `rag_engine/loaders/youtube_loader.py` + `requirements.txt: youtube-dl`
-2. Engram reinforcement scheduler (decay + strengthening) + brain diff between builds
-3. Cross-encoder rerank option in `retrieval/hybrid.py:118`
-4. Harden `skeleton/web_drop.py:14` with `max_upload_mb` + auth token + engram output
+1. **Validate cortex vectors on a real model** — `pip install torch transformers`, run `TransformersBackend` capture on Qwen2.5-0.5B, A/B exported cvec GGUFs in llama.cpp
+2. **Runtime shim** — `novium_runtime --model base.gguf --nengram domain.nengram.gguf` wiring KnnDecoder + context + cvec (all components tested, needs llama-cpp-python)
+3. Add `rag_engine/loaders/youtube_loader.py` + `requirements.txt: youtube-dl`
+4. Auto-run scheduler cycle in `skeleton/watch.py` after each build
 5. CI `.github/workflows/test.yml` running `tests/*.py` on 3.11/3.13
 
 ## HOW TO CONTRIBUTE

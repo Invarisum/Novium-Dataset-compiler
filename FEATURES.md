@@ -1,4 +1,4 @@
-# FEATURES — Universal RAG Dataset Engine v3.5
+# FEATURES — Universal RAG Dataset Engine v4 (P1–P7 complete)
 
 Comprehensive feature list with file references (`path:line`).
 
@@ -75,14 +75,50 @@ All loaders inherit `rag_engine/loaders/base.py:12` `BaseLoader` + `LoaderRegist
 - **Rerank** — +0.05·query-token coverage, +0.10 exact-phrase bonus (`search:118`)
 - Constructors: `from_jsonl`, `from_engram_pack`; reports `score/bm25/vector_sim` per hit
 
+## 7f. Engram-in-Context (P1)
+`rag_engine/engram/context.py:1` — recall → budgeted system-prompt block:
+- activation-ordered, near-duplicate collapse (`content_hash`), per-engram char cap (900), global token budget (`estimate_tokens`, C++ path), activation floor 0.05
+- `context_for_query(pack, q)` = one-call recall→context with `touch+save` (RL reward persists)
+- CLI `python -m rag_engine.engram.context <pack> "<query>"`; web `/api/context?q=` endpoint
+
+## 7g. Cortex Vectors — steering from memory (P2)
+`rag_engine/engram/steering.py:1` — brain concepts → control vectors:
+- **Prompt pairs** `build_prompt_pairs` — + = engrams about the concept, − = unrelated (shared-token negatives filtered)
+- **Backends** — `MockBackend` (deterministic hash activations, tests) / `TransformersBackend` (real mean-pooled hidden states, lazy torch)
+- **Reduction** — `mean-diff` (ActAdd-style) or `pca` (repeng-style); unit-normalized per layer, runtime applies scale
+- **Export** — llama.cpp-native control-vector GGUF per concept (`arch=controlvector`, `direction.N` F32, `controlvector.model_hint`) via `gguf` writer; JSON sidecar `cortex_vectors.json`
+- `compile_cortex(pack, brain, out)` one-call; cvec files stack at runtime: `--control-vector a.gguf --control-vector-scaled b.gguf:0.6`
+
+## 7h. The .nengram shard (P-GGUF)
+`rag_engine/engram/shard.py:1` — GGUF container (`arch=novium.nengram`), SSD-first immutable artifact:
+- metadata: schema `novium.nengram.v0`, built_at, **base-model fingerprint** (family/n_embd/n_layer/capture_layers/tokenizer_hash), RL state totals, brain stats, kNN refs
+- engram index: gzip-compressed compact JSON records (id/scores/RL/sources/associations; text opt-in) — 1k engrams ≈ 25 KB
+- embedded control vectors (`direction.{concept}.{L}` tensors) → `export_cvec_from_shard` writes llama.cpp-loadable cvec GGUFs
+- `build_shard` / `read_shard` / `fingerprint_dict`; RAM/VRAM tiering = page cache + LRU by the consumer
+
+## 7i. kNN-LM over the engram pack (P3)
+`rag_engine/engram/knnlm.py:1` — the decode-time "dataset-as-weights" leg:
+- `KNNDatastore` — normalized engram embeddings as keys + CSR sparse token mass (`TokenVocab`); `.npz` persistence, `build_store_from_pack` helper
+- `query(qvec)` → top-k cosine²-weighted token distribution; `blend_probs/blend_logits` — `p = (1−λ)p_model + λ·p_kNN`
+- `EntropyGate` — retrieve only when base-model top-prob < τ (SSD round-trips rare); `KnnDecoder.step()` = llama-cpp-python / proxy integration point
+- limits per research: strongest on factual/verbatim domains (code/docs/tables)
+
+## 7j. Engram Scheduler (decay + RL reinforcement)
+`rag_engine/engram/scheduler.py:1` `EngramScheduler` — memory-as-policy loop over a compiled pack:
+- **Decay** `decay()` — `strength *= 0.5^(age/half_life)` from `last_accessed`→`created_at`, no floor (must be able to sink below the prune threshold); importance fades `imp_decay_ratio` (4x) slower
+- **Reinforce (RL)** `reinforce()` — recall activation = reward R; delta rule `s ← s + α(R − s)` (`learn_rate` α=0.15) + reward EMA `r_ema` per engram; rewards come from `EngramRetriever.recall()`'s `last_activation` marks (`retriever.py:touch`) or explicit `[(id, activation)]` events
+- **Prune** `prune()` — engrams under `floor` (0.05) move to `engram_pruned.jsonl` (archive, reversible); `restore(ids)` reinstates with +0.10 rehearsal bonus
+- **Cycle** `cycle()` — decay → reinforce → prune → atomic save + `engram_schedule_report.json`; CLI: `python -m rag_engine.engram.scheduler output [--decay-days 30] [--no-prune] [--restore]`
+- `run_cycle()` one-liner; wired into drop_app "⏳ Decay cycle" button; LSM-style lifecycle: reinforced engrams = hot tier, compaction into immutable SSD shards
+
 ## 8. Pipeline Orchestration
 `rag_engine/pipeline.py:23` `RAGPipeline` — `discover → load_documents (ThreadPool 4)` + `load_urls` → `chunk` → `embed` → `export` → manifest `pipeline.py:316` (`files_discovered/documents/chunks/by_type/avg_chunk_chars/est_tokens`) + incremental state `.rag_state.json` (files+output_formats) `pipeline.py:338`, supports `dry_run` `config.py:46` and `output_file` exact path `pipeline.py:288`.
 
 ## 9. Skeleton Drop Zone (No CLI)
 ` skeleton/README.md:1`
 - `skeleton/watch.py:1` — poll/watchdog instant, `DEBOUNCE 1.5s`, burst queue `pending set` + `threading`, file-settle check, links.txt.
-- `skeleton/drop_app.py:32` — Tkinter 6 zones (videos/photos/documents/books/notes/code), drag via `tkinterdnd2` else browse, `auto_category()`, `Save as…` file picker `drop_app.py:119`, Output `jsonl/json/csv/md`, C++ badge, error toast from `errors.json`.
-- `skeleton/web_drop.py:14` — http.server `HTML` drag, streaming `cgi.FieldStorage` → `DROP/sub`, `/dataset` list, `/file`, `/view`, `/search` + `/api/search`, build `fmt` chooser, status badge.
+- `skeleton/drop_app.py:32` — Tkinter 6 zones (videos/photos/documents/books/notes/code), drag via `tkinterdnd2` else browse, `auto_category()`, `Save as…` file picker, Output `jsonl/json/csv/md/engram`, Embedding `tfidf/bge/minilm/st/openai/none`, C++ badge, error toast from `errors.json`; **Search** = engram recall (pack) or hybrid search (jsonl) with touch+save (RL loop); **🧠 Brain** viewer (concepts/edges/topics/timeline); **⏳ Decay cycle** runs the scheduler and shows the report.
+- `skeleton/web_drop.py:14` — http.server `HTML` drag, **streaming multipart parser** (`parse_multipart`, cgi-free — `cgi` was removed in Python 3.13) → `DROP/sub`, `/dataset`, `/file`, `/view`, `/search` + `/api/search` + `/api/recall` (engram, touch+save), **`/brain`** page (stats/concepts/edges/topics/timeline), build `fmt` chooser incl. `engram`, cp1252-safe console banner.
 
 ## 10. CLI
 `cli.py:1` — `argparse` with `--input/-i`, `--urls`, `--url-file`, `--output/-o` (dir or `my.csv`), `--format/--formats csv/json/md/jsonl/engram/faiss`, `--chunk-size/--overlap`, `--chunk-mode`, `--embedding tfidf/bge/minilm/sentence-transformers/openai/none`, `--no-ocr`, `--no-consolidate` (engram), `--transcribe`, `--config json/yaml`, `--incremental`, `--no-dedup`, `--log`, `--cpp` force. Infers `format` from `output` suffix.
@@ -97,9 +133,28 @@ All loaders inherit `rag_engine/loaders/base.py:12` `BaseLoader` + `LoaderRegist
 - `tests/test_benchmark.py:1` clean/chunk bench
 - `tests/test_engram.py:1` pack+brain structure, types, consolidation, recall, associations
 - `tests/test_hybrid.py:1` tokenize, BM25, hybrid+RRF fusion, rerank, jsonl roundtrip
+- `tests/test_scheduler.py:1` decay half-life, delta-rule reinforcement, RL loop via recall, prune/restore, cycle report
+- `tests/test_context.py:1` P1 context ordering/budget/dedup/floor + RL save
+- `tests/test_steering.py:1` P2 prompt pairs, capture separation, cvec GGUF roundtrip
+- `tests/test_shard.py:1` P-GGUF shard roundtrip, cvec extraction, size sanity
+- `tests/test_knnlm.py:1` P3 datastore, query, blend argmax flip, gate+decoder, save/load
+- `tests/test_training.py:1` P4 QA gen, Gekhman filter, DARE/TIES math, mock-trainer skill pack
+- `tests/test_distill.py:1` P5 surrogate distillation convergence + artifacts
+- `tests/test_edit_facts.py:1` P6 nullspace edit math, refusals, guardrails, snapshot/rollback
+- `tests/test_enrich.py:1` P7 LLM enrichment merge/failure-tolerance/compiler hook
 - `tests/test_faiss_export.py:1` faiss index write + query (skip if faiss missing)
 - `tests/test_embedder_aliases.py:1` bge/minilm routing + query prefix (mocked ST), tfidf fallback
 - `utils/helpers.py:1` `file_hash`, `content_hash`, `clean_text` (C++ first), `estimate_tokens`, `is_hidden_path`, load_ignore.
+
+## 12b. Training & Small-Weights (P4–P7)
+`rag_engine/training/` — the weight side of the plan (`SMALL_WEIGHTS_RESEARCH.md` §8):
+- **QA generation** `training/qa.py:1` — engram → SFT rows (`question/answer/known_required`), fact vs behavior kinds; `build_qa_dataset(pack, out)`
+- **Gekhman filter** `train_lora.py:gekhman_filter` — drops fact rows the base model doesn't know (`probe_fn`); **no probe = drop all fact rows** (fail-safe, arXiv:2405.05904 — training on unknown facts teaches hallucination)
+- **Skill packs** `train_lora.py:LoRATrainConfig/train_skill_pack` — LoRA/DoRA/QLoRA via injectable trainer (`TransformersTrainer` lazy peft/transformers; `MockTrainer` for tests); writes `skill_pack.json` (id/fingerprint/provenance) + `convert_lora_to_gguf.py` hint for runtime `--lora`
+- **Composition** `training/merging.py:1` — pure-numpy `dare` (drop+rescale), `ties` (trim+sign-elect+merge), `dare_ties` (mergekit-style), `task_vector_add`
+- **Prompt distillation** `training/distill_prompt.py:1` — self-distill engram recall into soft prompts (`LinearSurrogateBackend` numpy reference loop + `TorchDistillBackend` real KL distillation, lazy); artifacts `soft_prompts/<domain>.npz`
+- **Surgical edits** `training/edit_facts.py:1` — EXPERIMENTAL/gated: AlphaEdit-style null-space rank-one edit `Δ=(v−Wk)(Pk)ᵀ/(kᵀPk)` (target hit exactly, preserved keys untouched), fact ledger from brain.json, `snapshot/rollback`, `eval_edit` harness, `edit_with_guardrails(allow_dangerous=True)` required
+- **Enrichment** `engram/enrich.py:1` — A-MEM-style optional `llm_fn` pass (keywords/entities/tags/gist), defensive JSON parse, per-engram fallback, `enrich_max` cap; wired into `compile_engram(enrich_fn=...)`
 
 ## 13. Requirements
 `requirements.txt:1` core: pypdf, python-docx, python-pptx, openpyxl, bs4, requests, pillow, lxml, tqdm, numpy, sklearn; optional: pymupdf, pytesseract, sentence-transformers, chromadb, pyarrow, faster-whisper, ebooklib, watchdog, tkinterdnd2, openai.

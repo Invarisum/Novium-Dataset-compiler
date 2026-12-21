@@ -2,7 +2,7 @@
 """
 Web Drop - refined: streaming upload, progress, search, chunk options, file list
 """
-import sys, pathlib, json, cgi, shutil, threading, webbrowser, urllib.parse, mimetypes, logging
+import sys, pathlib, json, re, shutil, tempfile, types, threading, webbrowser, urllib.parse, mimetypes, logging
 ROOT = pathlib.Path(__file__).resolve().parent
 REPO = ROOT.parent if (ROOT.parent / "rag_engine").exists() else ROOT
 if str(REPO) not in sys.path:
@@ -37,7 +37,7 @@ pre{background:#0b0d10;border:1px solid #1f2430;border-radius:8px;padding:10px;o
 <header>
  <h1>📦 Web Drop v2</h1>
  <span class="sub">Drop videos/photos/docs/books/notes/code anywhere → 03_dataset/</span>
- <span style="margin-left:auto"><a href="/dataset" style="color:#6ea8fe">Dataset</a> · <a href="/search" style="color:#6ea8fe">Search</a></span>
+ <span style="margin-left:auto"><a href="/dataset" style="color:#6ea8fe">Dataset</a> · <a href="/brain" style="color:#c792ea">🧠 Brain</a> · <a href="/search" style="color:#6ea8fe">Search</a></span>
 </header>
 <div id="drop" class="drop">
  <div style="font-size:16px">⬇️ Drag & drop files or folders here</div>
@@ -54,8 +54,8 @@ pre{background:#0b0d10;border:1px solid #1f2430;border-radius:8px;padding:10px;o
  <label>Chunk<input id="cs" type="number" value="800" style="width:80px"></label>
  <label>Overlap<input id="ov" type="number" value="150" style="width:70px"></label>
  <label>Mode<select id="mode"><option>recursive</option><option>token</option><option>semantic</option></select></label>
- <label>Embedding<select id="emb"><option>tfidf</option><option>sentence-transformers</option><option>openai</option><option>none</option></select></label>
- <label>Output<select id="fmt"><option>jsonl</option><option>json</option><option>csv</option><option>md</option></select></label>
+ <label>Embedding<select id="emb"><option>tfidf</option><option>bge</option><option>minilm</option><option>sentence-transformers</option><option>openai</option><option>none</option></select></label>
+ <label>Output<select id="fmt"><option>jsonl</option><option>json</option><option>csv</option><option>md</option><option>engram</option></select></label>
  <button id="build" class="primary" onclick="build()">🚀 Build</button>
  <span id="status" class="badge">Ready</span>
 </div>
@@ -95,6 +95,60 @@ async function build(){
 </script>
 """
 
+def parse_multipart(handler):
+    """Streaming multipart/form-data parser — replaces cgi.FieldStorage
+    (the cgi module was removed in Python 3.13). Streams each part to a
+    temp file so large uploads never hit RAM.
+    """
+    ctype = handler.headers.get("Content-Type", "")
+    m = re.search(r'boundary="?([^";]+)"?', ctype)
+    if not m:
+        return []
+    delim = ("--" + m.group(1)).encode()
+    end_delim = delim + b"--"
+    rfile = handler.rfile
+    items = []
+    # advance to the first boundary
+    line = rfile.readline()
+    while line and line.rstrip(b"\r\n") != delim:
+        line = rfile.readline()
+    while line:
+        # part headers
+        disp = ""
+        while True:
+            line = rfile.readline()
+            if not line or line in (b"\r\n", b"\n"):
+                break
+            k, _, v = line.decode("utf-8", "ignore").partition(":")
+            if k.strip().lower() == "content-disposition":
+                disp = v.strip()
+        m_name = re.search(r'name="([^"]*)"', disp)
+        m_file = re.search(r'filename="([^"]*)"', disp)
+        filename = m_file.group(1) if m_file else None
+        name = m_name.group(1) if m_name else (filename or "")
+        # stream part body until the next boundary
+        tmp = tempfile.TemporaryFile()
+        term = False
+        while True:
+            line = rfile.readline()
+            if not line:
+                term = True
+                break
+            s = line.rstrip(b"\r\n")
+            if s == delim or s == end_delim:
+                term = (s == end_delim)
+                break
+            tmp.write(line)
+        # the CRLF right before a boundary belongs to the delimiter
+        pos = tmp.tell()
+        if pos >= 2:
+            tmp.truncate(pos - 2)
+        tmp.seek(0)
+        items.append(types.SimpleNamespace(name=name, filename=filename, file=tmp))
+        if term:
+            break
+    return items
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/","/index.html"):
@@ -123,9 +177,80 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200); self.send_header("Content-Type","application/octet-stream"); self.send_header("Content-Disposition", f"attachment; filename={name}"); self.end_headers()
                 self.wfile.write(p.read_bytes())
             else: self.send_error(404)
+        elif self.path.startswith("/brain"):
+            bp=OUT/"brain.json"
+            if not bp.exists():
+                self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers()
+                self.wfile.write(b"<h2>No brain yet</h2><p>Build with Output = engram first.</p><a href='/'>back</a>")
+                return
+            b=json.loads(bp.read_text(encoding="utf-8")); st=b.get("stats",{})
+            def esc(s): return urllib.parse.quote(str(s))  # unused safeguard
+            concepts="".join(f"<tr><td>{c['name']}</td><td>×{c['mentions']}</td><td>{c['importance']:.2f}</td><td>{c['kind']}</td></tr>" for c in b.get("concepts",[])[:60]) or "<tr><td colspan=4>none</td></tr>"
+            topics="".join(f"<div class='card'><b>#{t['size']} {', '.join(t['keywords'][:4])}</b>{t['summary'][:80]}</div>" for t in b.get("topics",[])[:12]) or "<p>none</p>"
+            timeline="".join(f"<span class='badge'>{m}: {n}</span> " for m,n in b.get("timeline",[])) or "<span class='badge'>no timeline</span>"
+            edges="".join(f"<li>{e['a']} ↔ {e['b']} <span class='badge'>w={e['weight']}</span></li>" for e in b.get("edges",[])[:25]) or "<li>none</li>"
+            html=f"""<!doctype html><meta charset=utf-8><title>Brain</title>
+<style>body{{margin:0;font-family:Segoe UI,system-ui;background:#0f1115;color:#e6e8eb;padding:20px}}
+h2{{margin:8px 0}} table{{border-collapse:collapse;width:100%;max-width:700px}} td,th{{border:1px solid #242a38;padding:5px 8px;font-size:13px}}
+th{{background:#1a1d24;text-align:left}} .badge{{background:#1f2430;border-radius:999px;padding:2px 8px;font-size:11px;color:#aab0b8}}
+.grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0;max-width:900px}}
+.card{{background:#1a1d24;border:1px solid #242a38;border-radius:10px;padding:10px;font-size:12px}} a{{color:#6ea8fe}}</style>
+<h2>🧠 Brain</h2><p class=badge>built {b.get('built_at','?')}</p>
+<p><span class='badge'>engrams {st.get('engrams')}</span> <span class='badge'>by_type {st.get('by_type')}</span>
+<span class='badge'>associations {st.get('associations')}</span> <span class='badge'>consolidated {st.get('consolidated_groups')}</span></p>
+<p>{timeline}</p>
+<h3>Concepts</h3><table><tr><th>name</th><th>mentions</th><th>importance</th><th>kind</th></tr>{concepts}</table>
+<h3>Edges (co-occurrence)</h3><ul style='font-size:13px'>{edges}</ul>
+<h3>Topics</h3><div class=grid>{topics}</div>
+<p><a href='/'>← back</a> · <a href='/dataset'>dataset</a> · <a href='/search'>recall</a></p>"""
+            self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers()
+            self.wfile.write(html.encode())
+        elif self.path.startswith("/api/context"):
+            q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q",[""])[0]
+            pack=OUT/"engram_pack.jsonl"
+            if not pack.exists() or not q:
+                self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+                self.wfile.write(json.dumps({"context":"","stats":{"error":"no engram pack or empty query"}}).encode()); return
+            try:
+                from rag_engine.engram.context import context_for_query
+                ctx, stats = context_for_query(pack, q, k=8)  # touch+save inside -> RL loop
+                self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+                self.wfile.write(json.dumps({"context":ctx,"stats":stats}).encode())
+            except Exception as ex:
+                self.send_response(500); self.send_header("Content-Type","application/json"); self.end_headers()
+                self.wfile.write(json.dumps({"error":str(ex)}).encode())
+        elif self.path.startswith("/api/recall"):
+            q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q",[""])[0]
+            pack=OUT/"engram_pack.jsonl"
+            hits=[]
+            if pack.exists() and q:
+                try:
+                    from rag_engine.engram.retriever import EngramRetriever
+                    r=EngramRetriever(pack)
+                    for h in r.recall(q, k=8):  # touch=True + save -> RL loop feeds the scheduler
+                        e=h["engram"]
+                        hits.append({"id":e["id"],"type":e["type"],"activation":h["activation"],
+                                     "importance":e["importance"],"strength":e["strength"],
+                                     "keywords":e.get("keywords",[]),"entities":e.get("entities",[]),
+                                     "text":e["text"][:800],
+                                     "source":e["sources"][0]["title"] if e["sources"] else "?"})
+                    r.save()
+                except Exception as ex:
+                    self.send_response(500); self.send_header("Content-Type","application/json"); self.end_headers()
+                    self.wfile.write(json.dumps({"error":str(ex)}).encode()); return
+            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.wfile.write(json.dumps({"hits":hits}).encode())
         elif self.path.startswith("/search"):
             self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers()
-            html = r"""<form>Query <input name=q><button>Search</button></form><div id=res></div><script>const p=new URLSearchParams(location.search); if(p.get('q')){fetch('/api/search?q='+encodeURIComponent(p.get('q'))).then(r=>r.json()).then(j=>{document.getElementById('res').innerHTML=j.hits.map(h=>`<div style='border:1px solid #333;margin:8px;padding:8px'><b>${h.title}</b> ${h.doc_type}<pre>${h.text.slice(0,600)}</pre></div>`).join('')})} </script>"""
+            html = r"""<form>Query <input name=q><button>Search</button></form><div id=res></div><script>
+const p=new URLSearchParams(location.search); const q=p.get('q');
+function render(hits, mode){document.getElementById('res').innerHTML=hits.map(h=>mode=='engram'
+ ?`<div style='border:1px solid #333;margin:8px;padding:8px'><b>[${h.activation}] ${h.type}</b> imp=${h.importance} str=${h.strength} — ${h.source}<br><span style='color:#9aa0a6;font-size:12px'>${(h.keywords||[]).join(', ')}</span><pre>${h.text.slice(0,600)}</pre></div>`
+ :`<div style='border:1px solid #333;margin:8px;padding:8px'><b>${h.title}</b> ${h.doc_type}<pre>${h.text.slice(0,600)}</pre></div>`).join('')}
+if(q){fetch('/api/recall?q='+encodeURIComponent(q)).then(r=>r.json()).then(j=>{
+ if(j.hits&&j.hits.length){render(j.hits,'engram')}
+ else{return fetch('/api/search?q='+encodeURIComponent(q)).then(r=>r.json()).then(j2=>render(j2.hits||[],'kw'))}
+}).catch(()=>{})} </script>"""
             self.wfile.write(html.encode())
         elif self.path.startswith("/api/search"):
             q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q",[""])[0]
@@ -145,27 +270,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path=="/upload":
-            ctype=self.headers.get('Content-Type','')
-            form=cgi.FieldStorage(fp=self.rfile, headers=self.headers, environ={'REQUEST_METHOD':'POST','CONTENT_TYPE':ctype})
             count=0
-            for key in form.keys():
-                field=form[key]
-                items=field if isinstance(field, list) else [field]
-                for item in items:
-                    if item.filename:
-                        ext=pathlib.Path(item.filename).suffix.lower()
-                        sub="documents"
-                        if ext in (".mp4",".mkv",".avi",".mov",".webm",".mp3",".wav",".m4a",".flac",".ogg"): sub="videos"
-                        elif ext in (".png",".jpg",".jpeg",".webp",".bmp",".tiff",".gif",".heic"): sub="photos"
-                        elif ext in (".epub",".mobi"): sub="books"
-                        elif ext in (".md",".txt",".rst",".json",".yaml"): sub="notes"
-                        elif ext in (".py",".js",".ts",".java",".cpp",".c",".go",".rs"): sub="code"
-                        dest=DROP/sub; dest.mkdir(parents=True, exist_ok=True)
-                        out=dest/pathlib.Path(item.filename).name
-                        # stream to avoid RAM
-                        with open(out, "wb") as f:
-                            shutil.copyfileobj(item.file, f)
-                        count+=1
+            for item in parse_multipart(self):
+                if item.filename:
+                    ext=pathlib.Path(item.filename).suffix.lower()
+                    sub="documents"
+                    if ext in (".mp4",".mkv",".avi",".mov",".webm",".mp3",".wav",".m4a",".flac",".ogg"): sub="videos"
+                    elif ext in (".png",".jpg",".jpeg",".webp",".bmp",".tiff",".gif",".heic"): sub="photos"
+                    elif ext in (".epub",".mobi"): sub="books"
+                    elif ext in (".md",".txt",".rst",".json",".yaml"): sub="notes"
+                    elif ext in (".py",".js",".ts",".java",".cpp",".c",".go",".rs"): sub="code"
+                    dest=DROP/sub; dest.mkdir(parents=True, exist_ok=True)
+                    out=dest/pathlib.Path(item.filename).name
+                    # stream to avoid RAM
+                    with open(out, "wb") as f:
+                        shutil.copyfileobj(item.file, f)
+                    count+=1
             self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps({"msg": f"Uploaded {count} → 01_drop_here/"}).encode())
         elif self.path=="/build":
@@ -182,11 +302,19 @@ class Handler(BaseHTTPRequestHandler):
                 res=pipe.run()
                 if res:
                     _,_,manifest=res
-                    jp=OUT/"rag_dataset.jsonl"
-                    prev=""
-                    if jp.exists():
-                        prev="\n".join(jp.read_text(encoding="utf-8").splitlines()[:1])[:1200]
-                    out={"msg": f"Built {manifest['chunks']} chunks from {manifest['files_discovered']} files", "manifest": manifest, "preview": prev}
+                    if fmt=="engram":
+                        pack=OUT/"engram_pack.jsonl"; brain=OUT/"brain.json"
+                        prev=""
+                        if brain.exists():
+                            b=json.loads(brain.read_text(encoding="utf-8"))
+                            prev=json.dumps({"stats":b.get("stats",{}),"top_concepts":[c["name"] for c in b.get("concepts",[])[:10]]}, indent=2)
+                        out={"msg": f"Built {manifest.get('engrams','?')} engrams (+ brain.json) from {manifest['files_discovered']} files", "manifest": manifest, "preview": prev}
+                    else:
+                        jp=OUT/"rag_dataset.jsonl"
+                        prev=""
+                        if jp.exists():
+                            prev="\n".join(jp.read_text(encoding="utf-8").splitlines()[:1])[:1200]
+                        out={"msg": f"Built {manifest['chunks']} chunks from {manifest['files_discovered']} files", "manifest": manifest, "preview": prev}
                 else:
                     out={"msg": "No files in 01_drop_here/"}
             except Exception as e:
@@ -206,7 +334,7 @@ if __name__ == "__main__":
     port=8000
     httpd=HTTPServer(("127.0.0.1", port), Handler)
     url=f"http://127.0.0.1:{port}"
-    print(f"[web_drop] {DROP.resolve()} → {OUT.resolve()}")
+    print(f"[web_drop] {DROP.resolve()} -> {OUT.resolve()}")
     print(f"[web_drop] Open {url}")
     try:
         threading.Timer(0.7, lambda: webbrowser.open(url)).start()

@@ -108,10 +108,10 @@ class DropApp:
         ttk.Combobox(ctrl, textvariable=self.mode_var, values=["recursive","token","semantic"], width=10, state="readonly").pack(side="left", padx=6)
         tk.Label(ctrl, text="Embedding", bg="#0f1115", fg="white").pack(side="left", padx=(10,0))
         self.embed_var = tk.StringVar(value="tfidf")
-        ttk.Combobox(ctrl, textvariable=self.embed_var, values=["tfidf","sentence-transformers","openai","none"], width=14, state="readonly").pack(side="left", padx=6)
+        ttk.Combobox(ctrl, textvariable=self.embed_var, values=["tfidf","bge","minilm","sentence-transformers","openai","none"], width=14, state="readonly").pack(side="left", padx=6)
         tk.Label(ctrl, text="Output", bg="#0f1115", fg="white").pack(side="left", padx=(10,0))
         self.fmt_var = tk.StringVar(value="jsonl")
-        ttk.Combobox(ctrl, textvariable=self.fmt_var, values=["jsonl","json","csv","md"], width=7, state="readonly").pack(side="left", padx=6)
+        ttk.Combobox(ctrl, textvariable=self.fmt_var, values=["jsonl","json","csv","md","engram"], width=8, state="readonly").pack(side="left", padx=6)
         tk.Button(ctrl, text="Save as…", bg="#2a2e39", fg="white", relief="flat", command=self.choose_output).pack(side="left", padx=6)
         self.output_file_var = tk.StringVar(value=str(OUT / "rag_dataset.jsonl"))
         tk.Label(ctrl, textvariable=self.output_file_var, bg="#0f1115", fg="#7a8089", font=("Segoe UI", 7)).pack(side="left", padx=6)
@@ -139,6 +139,8 @@ class DropApp:
         tk.Button(bar, text="Clear all", bg="#2a2e39", fg="white", relief="flat", command=self.clear).pack(side="left", padx=6)
         tk.Button(bar, text="Open dataset", bg="#2a2e39", fg="white", relief="flat", command=self.open_out).pack(side="left")
         tk.Button(bar, text="Search", bg="#2a2e39", fg="white", relief="flat", command=self.search_window).pack(side="left", padx=6)
+        tk.Button(bar, text="🧠 Brain", bg="#2a2e39", fg="white", relief="flat", command=self.brain_window).pack(side="left")
+        tk.Button(bar, text="⏳ Decay cycle", bg="#2a2e39", fg="white", relief="flat", command=self.decay_cycle).pack(side="left", padx=6)
         self.build_btn = tk.Button(bar, text="🚀 BUILD DATASET", bg="#00b887", fg="white", font=("Segoe UI", 11, "bold"), relief="flat", padx=18, pady=6, command=self.build)
         self.build_btn.pack(side="right")
         self.preview = tk.Text(root, height=9, bg="#0b0d10", fg="#c9d1d9", font=("Consolas", 8))
@@ -212,9 +214,10 @@ class DropApp:
 
     def choose_output(self):
         fmt = self.fmt_var.get()
-        ext_map={"jsonl":".jsonl","json":".json","csv":".csv","md":".md"}
+        ext_map={"jsonl":".jsonl","json":".json","csv":".csv","md":".md","engram":".jsonl"}
         ext = ext_map.get(fmt, ".jsonl")
-        path = filedialog.asksaveasfilename(title="Save dataset as", defaultextension=ext, filetypes=[(fmt.upper(), f"*{ext}"), ("All","*.*")], initialfile=f"rag_dataset{ext}")
+        default_name = "engram_pack.jsonl" if fmt=="engram" else f"rag_dataset{ext}"
+        path = filedialog.asksaveasfilename(title="Save as", defaultextension=ext, filetypes=[(fmt.upper(), f"*{ext}"), ("All","*.*")], initialfile=default_name)
         if path:
             self.output_file_var.set(path)
             self.status.config(text=f"Output -> {path}")
@@ -235,32 +238,108 @@ class DropApp:
         except: messagebox.showinfo("Output", p)
 
     def search_window(self):
-        jp=OUT/"rag_dataset.jsonl"
-        if not jp.exists():
-            messagebox.showwarning("No dataset", "Build first")
-            return
-        win=tk.Toplevel(self.root); win.title("Search dataset"); win.geometry("700x500")
-        tk.Label(win, text="Query").pack(anchor="w", padx=8, pady=4)
+        pack=OUT/"engram_pack.jsonl"; jp=OUT/"rag_dataset.jsonl"
+        if pack.exists(): mode="engram"
+        elif jp.exists(): mode="hybrid"
+        else:
+            messagebox.showwarning("No dataset", "Build first"); return
+        title={"engram":"Engram recall","hybrid":"Hybrid search"}[mode]
+        win=tk.Toplevel(self.root); win.title(title); win.geometry("760x520")
+        tk.Label(win, text=f"Query ({mode})").pack(anchor="w", padx=8, pady=4)
         qvar=tk.StringVar()
-        tk.Entry(win, textvariable=qvar, font=("Segoe UI",10)).pack(fill="x", padx=8)
-        txt=tk.Text(win, font=("Consolas",9)); txt.pack(fill="both", expand=True, padx=8, pady=8)
+        ent=tk.Entry(win, textvariable=qvar, font=("Segoe UI",10)); ent.pack(fill="x", padx=8); ent.focus_set()
+        txt=tk.Text(win, font=("Consolas",9), bg="#0b0d10", fg="#c9d1d9"); txt.pack(fill="both", expand=True, padx=8, pady=8)
         def do_search(*_):
             q=qvar.get().strip()
             if not q: return
             txt.delete("1.0","end")
-            import json
-            # simple keyword search
-            hits=[]
-            for line in jp.read_text(encoding="utf-8").splitlines():
-                j=json.loads(line)
-                if q.lower() in j["text"].lower():
-                    hits.append(j)
-                if len(hits)>=20: break
-            if not hits: txt.insert("end","No hits")
-            for h in hits:
-                txt.insert("end", f"[{h['title']} {h['doc_type']}]\n{h['text'][:600]}\n---\n")
-        tk.Button(win, text="Search", command=do_search).pack()
-        qvar.trace_add("write", lambda *_: None)
+            try:
+                if mode=="engram":
+                    from rag_engine.engram.retriever import EngramRetriever
+                    r=EngramRetriever(pack)
+                    hits=r.recall(q, k=8)  # touch=True: searching rewards memories (RL)
+                    r.save()               # persist access + reward signal for the scheduler
+                    if not hits: txt.insert("end","No recall")
+                    for h in hits:
+                        e=h["engram"]
+                        src=e["sources"][0]["title"] if e["sources"] else "?"
+                        kw=", ".join(e.get("keywords",[])[:6])
+                        txt.insert("end", f"[{h['activation']:.3f}] {e['type']} imp={e['importance']:.2f} str={e['strength']:.2f} :: {src}\n  kw: {kw}\n{e['text'][:600]}\n---\n")
+                else:
+                    from rag_engine.retrieval.hybrid import HybridSearcher
+                    hs=HybridSearcher.from_jsonl(jp)
+                    hits=hs.search(q, k=8)
+                    if not hits: txt.insert("end","No hits")
+                    for h in hits:
+                        txt.insert("end", f"[{h['score']:.3f}] bm25={h['bm25']} vec={h['vector_sim']} {h.get('title','?')} ({h.get('doc_type','?')})\n{h['text'][:600]}\n---\n")
+            except Exception as e:
+                txt.insert("end", f"error: {e}")
+        tk.Button(win, text="Search (Enter)", command=do_search).pack(pady=4)
+        ent.bind("<Return>", do_search)
+
+    def _preview_engram(self, pack_p: pathlib.Path, brain_p: pathlib.Path, manifest: dict):
+        self.preview.delete("1.0","end")
+        try:
+            b=json.loads(brain_p.read_text(encoding="utf-8")) if brain_p.exists() else {}
+            st=b.get("stats",{})
+            self.preview.insert("end",
+                f"engrams: {st.get('engrams','?')} {st.get('by_type',{})}\n"
+                f"associations: {st.get('associations','?')}  consolidated groups: {st.get('consolidated_groups','?')}\n"
+                f"concepts: {len(b.get('concepts',[]))}  topics: {len(b.get('topics',[]))}\n\n")
+            for c in b.get("concepts",[])[:12]:
+                self.preview.insert("end", f"  • {c['name']} ×{c['mentions']} ({c['kind']})\n")
+            if b.get("topics"):
+                self.preview.insert("end", "\ntopics:\n")
+                for t in b.get("topics",[])[:6]:
+                    self.preview.insert("end", f"  #{t['size']} {', '.join(t['keywords'][:5])}\n")
+        except Exception as e:
+            self.preview.insert("end", f"(brain preview failed: {e})\n")
+
+    def brain_window(self):
+        bp=OUT/"brain.json"
+        if not bp.exists():
+            messagebox.showwarning("No brain", "Build with Output = engram first"); return
+        win=tk.Toplevel(self.root); win.title("Brain — concept graph"); win.geometry("860x560")
+        txt=tk.Text(win, font=("Consolas",9), bg="#0b0d10", fg="#c9d1d9"); txt.pack(fill="both", expand=True, padx=8, pady=8)
+        try:
+            b=json.loads(bp.read_text(encoding="utf-8"))
+            st=b.get("stats",{})
+            txt.insert("end", f"🧠 BRAIN — built {b.get('built_at','?')}\n")
+            txt.insert("end", f"engrams {st.get('engrams')} | by_type {st.get('by_type')} | associations {st.get('associations')} | consolidated {st.get('consolidated_groups')}\n")
+            txt.insert("end", "="*70+"\n\nCONCEPTS (shared entities/topics)\n")
+            for c in b.get("concepts",[])[:40]:
+                txt.insert("end", f"  {c['name']:<30} ×{c['mentions']:<4} imp={c['importance']:.2f} ({c['kind']})\n")
+            txt.insert("end", "\nEDGES (co-occurrence, top)\n")
+            for e in b.get("edges",[])[:20]:
+                txt.insert("end", f"  {e['a']} <-> {e['b']} (w={e['weight']})\n")
+            txt.insert("end", "\nTOPICS\n")
+            for t in b.get("topics",[])[:15]:
+                txt.insert("end", f"  [{t['size']}] {', '.join(t['keywords'][:6])}\n      {t['summary'][:90]}\n")
+            if b.get("timeline"):
+                txt.insert("end", "\nTIMELINE\n")
+                for m,n in b.get("timeline",[]):
+                    txt.insert("end", f"  {m}: {'█'*min(n,40)} {n}\n")
+        except Exception as e:
+            txt.insert("end", f"failed to read brain.json: {e}")
+
+    def decay_cycle(self):
+        pack=OUT/"engram_pack.jsonl"
+        if not pack.exists():
+            messagebox.showwarning("No engram pack", "Build with Output = engram first"); return
+        self.status.config(text="Decay + reinforcement cycle…")
+        def worker():
+            try:
+                from rag_engine.engram.scheduler import run_cycle
+                rep=run_cycle(pack)
+                def done():
+                    self.preview.delete("1.0","end")
+                    self.preview.insert("end", json.dumps(rep, indent=2)[:2500])
+                    self.status.config(text=f"Cycle: {rep['decayed']} decayed, {rep['reinforced']} reinforced, {rep['engrams']} engrams")
+                self.root.after(0,done)
+            except Exception as e:
+                def err(): self.status.config(text=f"Cycle failed: {e}")
+                self.root.after(0,err)
+        threading.Thread(target=worker, daemon=True).start()
 
     def build(self):
         urls=[l.strip() for l in self.url_text.get("1.0","end").splitlines() if l.strip() and not l.strip().startswith("#") and l.strip().startswith("http")]
@@ -274,22 +353,42 @@ class DropApp:
                 fmt = self.fmt_var.get()
                 # output file handling
                 out_file = pathlib.Path(self.output_file_var.get()) if self.output_file_var.get() else None
-                # ensure fmt matches chosen file
-                if out_file and out_file.suffix.lower() != f".{fmt}":
-                    fmt = out_file.suffix.lower().lstrip(".")
-                cfg=PipelineConfig(
-                    input_paths=[DROP], url_list=urls, output_dir=out_file.parent if out_file else OUT,
-                    chunk_size=int(self.chunk_var.get()), chunk_overlap=int(self.overlap_var.get()), chunk_mode=self.mode_var.get(),
-                    embedding_model=self.embed_var.get(), output_formats=[fmt], output_file=out_file, deduplicate=self.dedup_var.get(), incremental=self.incr_var.get(), log_level="INFO"
-                )
+                if fmt == "engram":
+                    # engram builds pack+brain into a directory; only honor an explicit Save as… location
+                    if out_file and out_file.name in ("rag_dataset.jsonl", "engram_pack.jsonl"):
+                        out_file = None  # untouched default -> build into 03_dataset/
+                    out_dir = out_file.parent if out_file else OUT
+                    cfg=PipelineConfig(
+                        input_paths=[DROP], url_list=urls, output_dir=out_dir,
+                        chunk_size=int(self.chunk_var.get()), chunk_overlap=int(self.overlap_var.get()), chunk_mode=self.mode_var.get(),
+                        embedding_model=self.embed_var.get(), output_formats=["engram"], output_file=None, deduplicate=self.dedup_var.get(), incremental=self.incr_var.get(), log_level="INFO"
+                    )
+                else:
+                    # ensure fmt matches chosen file
+                    if out_file and out_file.suffix.lower() != f".{fmt}":
+                        fmt = out_file.suffix.lower().lstrip(".")
+                    out_dir = out_file.parent if out_file else OUT
+                    cfg=PipelineConfig(
+                        input_paths=[DROP], url_list=urls, output_dir=out_dir,
+                        chunk_size=int(self.chunk_var.get()), chunk_overlap=int(self.overlap_var.get()), chunk_mode=self.mode_var.get(),
+                        embedding_model=self.embed_var.get(), output_formats=[fmt], output_file=out_file, deduplicate=self.dedup_var.get(), incremental=self.incr_var.get(), log_level="INFO"
+                    )
                 pipe=RAGPipeline(cfg)
                 res=pipe.run()
                 def done():
                     self.progress.stop(); self.progress.pack_forget(); self.build_btn.config(state="normal")
                     if res:
                         _,_,manifest=res
-                        fmt = self.fmt_var.get()
-                        out_file = pathlib.Path(self.output_file_var.get()) if self.output_file_var.get() else OUT / {"jsonl":"rag_dataset.jsonl","json":"rag_dataset.json","csv":"rag_dataset.csv","md":"rag_dataset.md"}.get(fmt, f"rag_dataset.{fmt}")
+                        out_file = pathlib.Path(self.output_file_var.get()) if self.output_file_var.get() else None
+                        if self.fmt_var.get() == "engram" or (out_file is None and manifest.get("engrams")):
+                            pack_p = (out_file.parent if out_file else OUT) / "engram_pack.jsonl"
+                            brain_p = pack_p.parent / "brain.json"
+                            self.status.config(text=f"Done: {manifest.get('engrams','?')} engrams → {pack_p.name} + brain.json")
+                            self._preview_engram(pack_p, brain_p, manifest)
+                            messagebox.showinfo("Engram built", f"{manifest.get('engrams','?')} engrams\n\n{pack_p}\n{brain_p}")
+                            return
+                        if out_file is None:
+                            out_file = OUT / {"jsonl":"rag_dataset.jsonl","json":"rag_dataset.json","csv":"rag_dataset.csv","md":"rag_dataset.md"}.get(self.fmt_var.get(), f"rag_dataset.{self.fmt_var.get()}")
                         self.status.config(text=f"Done: {manifest['chunks']} chunks → {out_file}")
                         # per-file progress + error toast
                         errs = OUT / "errors.json" if OUT.exists() else pathlib.Path(".") / "errors.json"

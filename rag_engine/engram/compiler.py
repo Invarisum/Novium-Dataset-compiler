@@ -368,7 +368,8 @@ class EngramCompiler:
         return brain
 
     # ---------- main ----------
-    def compile(self, chunks: list[Chunk], embeddings: list | None, out_dir: pathlib.Path, write_embedding: bool = True) -> dict:
+    def compile(self, chunks: list[Chunk], embeddings: list | None, out_dir: pathlib.Path,
+                write_embedding: bool = True, enrich_fn=None, enrich_max: int = 200) -> dict:
         out_dir = pathlib.Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         if not chunks:
@@ -418,6 +419,10 @@ class EngramCompiler:
             else:
                 uniq[t["id"]] = t
         traces = list(uniq.values())
+        enrich_stats = None
+        if enrich_fn:
+            from .enrich import enrich_engrams
+            traces, enrich_stats = enrich_engrams(traces, llm_fn=enrich_fn, max_items=enrich_max)
         if self.consolidate:
             engrams = self._consolidate(traces)
         else:
@@ -441,10 +446,13 @@ class EngramCompiler:
         stats = dict(brain["stats"])
         stats["pack"] = str(pack_path)
         stats["brain"] = str(brain_path)
+        if enrich_stats:
+            stats["enrichment"] = enrich_stats
         logger.info(f"Engram pack -> {pack_path} ({stats['engrams']} engrams, "
                     f"{stats['associations']} associations) + brain.json")
         return stats
 
 
-def compile_engram(chunks: list[Chunk], embeddings: list | None, out_dir, consolidate: bool = True, assoc_k: int = 8) -> dict:
-    return EngramCompiler(consolidate=consolidate, assoc_k=assoc_k).compile(chunks, embeddings, pathlib.Path(out_dir))
+def compile_engram(chunks: list[Chunk], embeddings: list | None, out_dir, consolidate: bool = True, assoc_k: int = 8, enrich_fn=None, enrich_max: int = 200) -> dict:
+    return EngramCompiler(consolidate=consolidate, assoc_k=assoc_k).compile(
+        chunks, embeddings, pathlib.Path(out_dir), enrich_fn=enrich_fn, enrich_max=enrich_max)
