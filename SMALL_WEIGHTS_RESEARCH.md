@@ -446,3 +446,33 @@ Architecture validation: engram recall is CPU-side (0.002 MB measured) and conte
 is 0 VRAM — the heavy knowledge lives on SSD + RAM page cache, so the 12 GB user gets the
 full substrate without ever needing >100–500 MB of VRAM. Resource modes map: tiny/low →
 8–12 GB, balanced → 16 GB, full → 24 GB+.
+
+
+---
+
+## 14. What the community actually runs (Dec 2026) — model fingerprint targets
+
+**Daily drivers by VRAM tier:** 8 GB → Qwen3.5-4B / Gemma 4 E4B; 12 GB → Gemma 4 12B /
+Qwen3.5-9B; 16 GB → gpt-oss-20b; 24 GB → Qwen3.8-27B (dense) / Gemma 4 26B-A4B (MoE);
+32 GB → Qwen3.6-35B-A3B; 64 GB+ → Qwen4 35B-A3B / Mistral 5 Nano 95B-A7B / gpt-oss-120b.
+
+**The moment’s model: Qwen4 35B-A3B** (35B MoE, 3B active, 1M context, vision) — #1 downloads
+(34.5M/30d), community Model-of-the-Year nominee, “huge win for VRAM-poor.” Qwen3.8-27B is the
+dense fallback; Qwen3.8-Flash-Next (176.9B MoE) the 64 GB+ quality king; Inkling 2 Mini (26.4B,
+1M ctx) the agent specialist; gpt-oss-20b the 16 GB pick.
+
+**Structural trends that shape the substrate:**
+1. **MoE dominance** — huge total params, small active compute (A3B/A4B/A7B). Users offload
+   experts to system RAM (Qwen4 35B-A3B on RTX 4060 8GB @ 29 tok/s). Our SSD-first tiering
+   mirrors the same pattern for knowledge.
+2. **Qwen3-0.6B is the #1 most-downloaded open model of 2026 (201.9M)** — the 0.6B+substrate
+   target is the most popular size class on earth; 12 of the top 15 downloads are <10B params.
+3. **Context windows exploding** (256K–1M standard) while users complain about long-session
+   coherence — our pitch is exactly “more knowledge, less context.”
+4. **RAG embedders are standardized**: nomic-embed-text, mxbai-embed-large, bge-m3 (Ollama
+   all-time #2/#15/#20) — first-class entries for the .bpack/shard fingerprint table so
+   substrate stores interop with what users already embed with.
+
+**Fingerprint priority list for cortex vectors / kNN stores / skill packs:**
+Qwen3 (0.6B/1.7B/4B/8B/14B/32B), Qwen3.5 (4B/9B), Qwen3.8-27B, Qwen4-35B-A3B,
+Gemma 4 (E4B/12B/26B-A4B), gpt-oss-20b, Inkling-2-Mini.
