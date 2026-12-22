@@ -388,3 +388,33 @@ extreme sparsity in our skill packs / task vectors.
 matrix with Hebbian plasticity, LSTM-competitive on WikiText-103 with interpretable traces.
 Neuroscience anchor: Semon (1921); Josselyn & Tonegawa 2020; dynamic engram consolidation
 (nature/PMC 2024).
+
+---
+
+## 12. Capacity math — can 0.6B + 1 GB ≈ 3–7B? (2026-12-22)
+
+**Storage axis — yes, the physics says so.** Allen-Zhu & Li (ICLR 2025, arXiv:2404.05405):
+LLMs store **~2 bits/param** of factual knowledge (preserved under int8, 1000 exposures/fact). Therefore:
+
+| Model | Parametric knowledge capacity |
+|---|---|
+| 0.6B | ~1.2 Gbit ≈ **150 MB** |
+| 3B | ~6 Gbit ≈ **750 MB** |
+| 7B | ~14 Gbit ≈ **1.75 GB** (“all English Wikipedia + textbooks”) |
+
+A **1 GB substrate ≈ 250M tokens of indexed, deduplicated knowledge — 7× the 0.6B’s total
+parametric capacity, between 3B and 7B capacity.** Bonus: parametric knowledge is only
+~10–40% *extractable* (99% memorized, 9.7% extractable without augmentation — same paper);
+retrieved engrams are ~100% extractable. Junk data cuts parametric capacity 20× —
+the compiler’s dedup/quality filters are the retrieval-side equivalent.
+
+**Behavioral axis — three papers agree retrieval ≈ 10–25× parameter equivalence, on covered knowledge:**
+- kNN-LM (ICLR 2020): 100M-token model + 3B-token datastore **beats the model trained on all 3B tokens** (13.73 vs 15.17 ppl).
+- RETRO (ICML 2022): 7.5B + 2T-token DB ≈ GPT-3 175B / Jurassic-1 178B (25× fewer params), beats 178B/280B on 10/16 Pile subsets; “gains similar to a 10× larger model”, constant across 172M–7.5B.
+- Follow-up (EMNLP 2023): RETRO “largely outperforms GPT on knowledge-intensive tasks, **on par on other tasks**”.
+
+**Verdict:** “0.6B + 1 GB ≈ 3–7B” holds for **factuality on the compiled corpus, grounded
+citation, domain verbatim recall**; breaks for reasoning, math, out-of-corpus world knowledge,
+and generation polish (the 0.6B’s verbalization is the weak link, not the knowledge).
+Measured, not asserted: ag_engine/evaluation/knowledge_eval.py\ — mock-model proof:
+**bare 0.0 → substrate 1.0 (lift 1.0) at a 71-token context bill.**

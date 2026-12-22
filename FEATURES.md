@@ -175,6 +175,15 @@ All loaders inherit `rag_engine/loaders/base.py:12` `BaseLoader` + `LoaderRegist
 - **Surgical edits** `training/edit_facts.py:1` — EXPERIMENTAL/gated: AlphaEdit-style null-space rank-one edit `Δ=(v−Wk)(Pk)ᵀ/(kᵀPk)` (target hit exactly, preserved keys untouched), fact ledger from brain.json, `snapshot/rollback`, `eval_edit` harness, `edit_with_guardrails(allow_dangerous=True)` required
 - **Enrichment** `engram/enrich.py:1` — A-MEM-style optional `llm_fn` pass (keywords/entities/tags/gist), defensive JSON parse, per-engram fallback, `enrich_max` cap; wired into `compile_engram(enrich_fn=...)`
 
+## 12c. Knowledge-Equivalence Eval
+`rag_engine/evaluation/knowledge_eval.py:1` — measures the project goal ("small model + substrate ≈ bigger model") instead of asserting it:
+- **QA set** built from engram-pack fact rows (`build_eval_questions` via `training/qa.py`)
+- **Three conditions**: bare model vs model+substrate context vs (optional) bare big model; context via any registry strategy (default `compression`, smallest bill)
+- **Grading**: deterministic lexical token-F1 (`_grade_lexical`, pass τ=0.35) or injected judge
+- **Report**: bare/substrate accuracy, `knowledge_lift` on contextual questions, avg context tokens; `compare_models` parity verdict (±10 pts = equivalent)
+- CLI: `python -m rag_engine.evaluation.knowledge_eval output --model tiny.gguf [--big 7b.gguf]`; real generation via lazy llama-cpp-python (`LlamaCppBackend`), mock-injectable for tests
+- Evidence: mock-model proof **bare 0.0 → substrate 1.0 (lift 1.0) at 71 context tokens**; capacity grounding in `SMALL_WEIGHTS_RESEARCH.md` §12 (2 bits/param law: 0.6B ≈ 150 MB, 3B ≈ 750 MB, 7B ≈ 1.75 GB knowledge capacity)
+
 ## 13. Requirements
 `requirements.txt:1` core: pypdf, python-docx, python-pptx, openpyxl, bs4, requests, pillow, lxml, tqdm, numpy, sklearn; optional: pymupdf, pytesseract, sentence-transformers, chromadb, pyarrow, faster-whisper, ebooklib, watchdog, tkinterdnd2, openai.
 

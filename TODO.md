@@ -53,6 +53,12 @@
 - [ ] **CSV** option `full_embeddings=False` flag to avoid large sidecar `exporter.py:38`
 - [ ] **Docs** API docstrings + generated `docs/` via pdoc
 
+## DONE (v5.2 — knowledge-equivalence eval, 2026-12-22)
+- [x] **Eval harness** `rag_engine/evaluation/knowledge_eval.py:1` — QA from engram-pack fact rows, three conditions (bare / +substrate / bare-big-model), lexical token-F1 grading, `knowledge_lift` + `compare_models` parity verdict (±10 pts), JSON report
+- [x] **Capacity grounding** `SMALL_WEIGHTS_RESEARCH.md` §12 — 2 bits/param law (Allen-Zhu ICLR 2025): 0.6B ≈ 150 MB / 3B ≈ 750 MB / 7B ≈ 1.75 GB knowledge capacity → 1 GB substrate ≈ 3–7B-class storage; kNN-LM + RETRO evidence: retrieval ≈ 10–25× parameter equivalence on covered knowledge
+- [x] **Mock-model proof**: bare 0.0 → substrate 1.0 (lift 1.0) at 71 context tokens
+- [x] **Tests** `tests/test_knowledge_eval.py` (7) — suite **89 passed, 1 skipped**
+
 ## DONE (v5.1 — binary engram pack `.bpack`, 2026-12-22)
 - [x] **Custom binary format** `rag_engine/engram/binary_pack.py:1` — 56 B fixed-stride records + text/meta/embedding sections, mmap reader, streaming writer, fp16/int8/none embed modes, meta gzip, non-standard-id fallback
 - [x] **Measured**: fp16 1,220 B/engram (2.12× < jsonl), int8 838 B (cos=1.0), no-emb 452 B; **50k streaming write → 1 GB holds ~953k engrams**; retriever/registry/search/UIs all pack-aware (`find_pack`)
