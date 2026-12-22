@@ -386,6 +386,33 @@ def cmd_compare(args):
     return 0
 
 
+def cmd_test(args):
+    """Official Engram test suite — Priority 1 correctness battery."""
+    from .evaluation.engram_test_suite import EngramTestSuite, write_report
+    from .packcompiler import compile_pack
+    import pathlib
+
+    gen = make_generate_fn(args.model, args.ollama_url)
+    big_gen = None
+    if args.big:
+        big_gen = make_generate_fn(args.big, args.ollama_url)
+
+    out = pathlib.Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    suite = EngramTestSuite(gen, compile_pack)
+    report = suite.run_all(small_gen=gen, big_gen=big_gen, out_root=out)
+
+    print(json.dumps({k: v for k, v in report.items() if k != "results"}, indent=2, default=str))
+    print("\n--- per-test results ---")
+    for name, res in report["results"].items():
+        status = "PASS" if res.get("passed") else "FAIL"
+        print(f"  [{status}] {name}")
+    path = write_report(report, args.report)
+    print(f"\nreport -> {path}")
+    return 0 if report["all_passed"] else 1
+
+
 def cmd_build_agent(args):
     from .agent_bridge.compile_agent import compile_agent_memory
     stats = compile_agent_memory(args.agent_root, args.out, pack_format=args.pack_format)
@@ -490,6 +517,16 @@ def main(argv=None):
     p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     p.add_argument("--report", default="output/comparison_report.json")
     p.set_defaults(fn=cmd_compare)
+
+    p = sub.add_parser("test", help="official Engram test suite (Priority 1 correctness battery)")
+    p.add_argument("--model", required=True, help="GGUF path or ollama:<name> for the small model")
+    p.add_argument("--big", default=None, help="GGUF path or ollama:<name> for the big comparison model (optional)")
+    p.add_argument("-o", "--out", default="output/engram_tests", help="output directory for test reports")
+    p.add_argument("--n", type=int, default=30, help="max QA questions derived from pack")
+    p.add_argument("--k", type=int, default=3, help="retrieval hits per question")
+    p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    p.add_argument("--report", default="output/engram_tests/test_report.json")
+    p.set_defaults(fn=cmd_test)
 
     p = sub.add_parser("build-agent", help="compile an operator-skill project's memory into its substrate")
     p.add_argument("agent_root"); p.add_argument("-o", "--out", default=None)
