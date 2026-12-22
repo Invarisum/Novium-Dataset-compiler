@@ -418,3 +418,31 @@ citation, domain verbatim recall**; breaks for reasoning, math, out-of-corpus wo
 and generation polish (the 0.6B’s verbalization is the weak link, not the knowledge).
 Measured, not asserted: ag_engine/evaluation/knowledge_eval.py\ — mock-model proof:
 **bare 0.0 → substrate 1.0 (lift 1.0) at a 71-token context bill.**
+
+
+---
+
+## 13. Hardware reality — average VRAM of the target user (2026-12-22)
+
+**Steam Hardware Survey (Nov 2026, general PC population):** 8 GB = 35.0% (largest bucket),
+12 GB = 20.8%, 16 GB = 17.1%, 24 GB = 2.3%. Cumulative: ≥8 GB = 78%, ≥12 GB = 41%,
+≥16 GB = 20%. Top cards: RTX 5070 (12 GB), RTX 3060 (12 GB), RTX 4060 (8 GB).
+
+**r/LocalLLaMA poll (n≈2,180):** 0–8 GB = 718 (~33%), 12–24 GB = ~1.1K (~50%),
+32–48 GB = 348, 48 GB+ = ~23%. Community caveat: visible rigs (multi-3090, 128 GB Macs,
+one 48-rig survey averaging 82.6 GB) are selection bias — “most hobbyists are still running
+8–16GB VRAM cards.”
+
+**Design point: 12–16 GB VRAM, 16–32 GB RAM; floor 8 GB; prosumer ceiling 24–32 GB.**
+
+| VRAM | Model Q4_K_M | Free for substrate hot tier | Notes |
+|---|---|---|---|
+| 8 GB | 0.6B–8B (0.4–4.9 GB) | ~2–3 GB | full engram + kNN hot tier |
+| 12 GB | 14B (~8.4 GB) | ~1–3 GB | full engram experience |
+| 16 GB | 20–23B | ~2–5 GB | everything |
+| 24 GB | 32–36B | ~3–6 GB | + resident kNN index |
+
+Architecture validation: engram recall is CPU-side (0.002 MB measured) and context injection
+is 0 VRAM — the heavy knowledge lives on SSD + RAM page cache, so the 12 GB user gets the
+full substrate without ever needing >100–500 MB of VRAM. Resource modes map: tiny/low →
+8–12 GB, balanced → 16 GB, full → 24 GB+.
