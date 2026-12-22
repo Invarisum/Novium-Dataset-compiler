@@ -30,6 +30,12 @@ The compiler is now a **knowledge substrate**: it still builds RAG datasets (bet
 ### Evaluation
 - **Knowledge-equivalence harness** (`rag_engine/evaluation/`) — bare vs +substrate vs bare-big-model, lexical F1 grading; capacity grounding: 2 bits/param law → 1 GB substrate ≈ 3–7B-class knowledge storage (see `SMALL_WEIGHTS_RESEARCH.md` §12)
 
+### Launch layer (`pip install`, `novium-ks` CLI)
+- **Installable package** (`pyproject.toml`, console script `novium-ks`) — core deps: numpy + requests + tqdm only; extras for ingest/embed/gguf/ann/runtime
+- **`novium-ks ask`** — grounded answer + sources from any folder; models via **Ollama HTTP** (zero extra deps) or GGUF paths (llama-cpp-python, lazy); context-only mode works with no model at all
+- **`novium-ks demo`** — self-contained 60-second wow: sample docs → compile → 3 answered questions → bench table
+- **`novium-ks build | recall | bench | eval`** — the full surface, one command each
+
 ## Changed
 - Embeddings: local `bge` / `minilm` aliases with query-prefix handling; faiss ANN export (`--format faiss`)
 - CLI: `--formats engram faiss`, `--embedding bge|minilm`, `--pack-format binary`, `--pack-embed-mode`, `--no-consolidate`; `search.py` = strategy picker

@@ -1,146 +1,80 @@
-# Novium Knowledge Substrate v1.1 — *increase what the model knows, at minimal resource cost*
+# Novium Knowledge Substrate
 
-**Project goal:** make an AI model know more — **without spending much system resource**. What started as a RAG dataset compiler is now the full knowledge layer:
+**Give a local GGUF model more knowledge — with 0.2 ms recall, 0.002 MB RAM, and ~46 context tokens per query. No post-training. SSD-first.**
 
-- **All kinds of RAG** (`rag_engine/retrieval/strategies.py`) — 14 strategies over one registry: bm25, naive_vector, hybrid (BM25+vector+RRF), rag_fusion, hyde, decompose, parent_child, compression, graph_rag, hipporag (Personalized PageRank), ensemble, adaptive (signal router) — plus **engram** (memory recall) and **engram_rag** (memory+corpus fusion)
-- **Engram memory** (`rag_engine/engram/`) — typed traces (semantic/episodic/procedural) with importance, strength, associations, RL decay/reinforcement scheduler; **binary `.bpack` storage: ~1M engrams per GB** (`--pack-format binary`)
-- **GGUF substrate** (P-GGUF) — `.nengram` shards, cortex control vectors (`--control-vector` native), kNN-LM decode blending, skill packs, soft prompts — SSD-first, RAM/VRAM optional
-- **Resource proof** — `python -m rag_engine.retrieval.strategies output --bench` measures latency / peak RAM / context-token bill per strategy: engram recall runs at **0.23 ms, 0.002 MB, 46 context tokens** (tiny mode)
+Turn any folder — notes, PDFs, code, videos, links — into an **engram memory pack**: typed memory traces (semantic facts / episodic events / procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't. Then recall it from **any GGUF model** via native llama.cpp control vectors, prompt injection, or a kNN decode blend.
 
-Turn **notes, videos, links, books, PDFs, PPTX, DOCX, XLSX, photos, code** into any of the above.
-
-**Rating: 9.3/10** — see `ERRORS_AND_BUGS.md` for fixes & `TODO.md` for remaining to reach 10.
-
-## Docs (each in its own .md)
-- **README.md** (this) — quick start, skeleton, CLI, C++ build, outputs
-- **FEATURES.md** — full feature matrix with `path:line` refs
-- **TODO.md** — done vs pending checklist
-- **SMALL_WEIGHTS_RESEARCH.md** — research + plan: adding knowledge to a model after training without post-training (RAG/engram ↔ steering ↔ LoRA ↔ editing ↔ memory layers)
-- **ERRORS_AND_BUGS.md** — fixed bugs + known issues + repro
-- **skeleton/README.md** — drop zone 3 ways
-- **cpp/README.md** — C++ acceleration details
-
-## Skeleton (recommended) — No CLI, Just Drop
-
-```
-skeleton/
-  01_drop_here/  videos/ photos/ documents/ books/ notes/ code/ links.txt
-  03_dataset/    ← your chosen file appears here (jsonl/json/csv/md)
-```
+## 30-second start
 
 ```bat
-watch.bat                  # or python skeleton/watch.py — auto-watch, incremental, burst queue
-python skeleton/drop_app.py   # desktop: 6 zones + Save as… + Output [jsonl/json/csv/md/engram] + Search/🧠Brain/⏳Decay + C++ badge
-python skeleton/web_drop.py   # browser http://127.0.0.1:8000 — drag + Output chooser + /search + /brain
+pip install novium-substrate        # or: pip install -e . from a clone
+novium demo                         # compiles sample docs, answers 3 questions, prints the bench
 ```
 
-Drop any file → auto-routed by ext, OCR (tesseract), whisper (ffmpeg if present), dedup (SHA256), incremental (`file_hash`).
+That's the whole product — compile once, recall cheap, cite sources.
 
-## CLI — Pick Your File
+## Ask your docs (with your local model)
 
 ```bat
-# choose format
-python cli.py -i ingest -o output --format csv       # -> output/rag_dataset.csv
-python cli.py -i ingest -o output --format json      # -> rag_dataset.json (array, schema-validated)
-python cli.py -i ingest -o output --format md        # -> rag_dataset.md (TOC + per-file stats)
-
-# ENGRAM — compile the same corpus into agent memory (pack + brain)
-python cli.py -i ingest --formats engram             # -> output/engram_pack.jsonl + brain.json
-python cli.py -i ingest --formats engram --embedding bge   # neural recall quality
-
-# firepower
-python cli.py -i ingest --formats jsonl faiss --embedding bge  # + FAISS ANN index
-python search.py "how do I extract text from a photo"          # engram recall / hybrid search
+novium ask "how does recall activation work?" --docs ./my-notes --model qwen3:0.6b
 ```
-See `FEATURES.md:10` for all formats (`jsonl,json,csv,md,parquet,hf,chroma,sqlite,bm25,engram,faiss`).
 
-## C++ Acceleration
+```text
+Recall activation = relevance × importance × recency, with one-hop association
+spread. Rewarded memories strengthen; unused ones decay with a 30-day half-life.
 
-`cpp/rag_engine_cpp.cpp:1` (MinGW g++16.1 + pybind11 v3.1) — 8 funcs: `clean_text`, `file_hash`/`content_hash`/`sha256`, `chunk_recursive`, `chunk_token`, `batch_file_hash` (parallel threads), `batch_clean`, `dedup_indices`, `estimate_tokens`. Auto-used in `rag_engine/utils/helpers.py:8` (`cpp_available()`), fallback to Python if `rag_engine_cpp.pyd` missing. Build `cpp/build.bat:1` → `rag_engine_cpp.cp313-win_amd64.pyd` + `libwinpthread-1.dll`. Verified `2.0.0-cpp16.1-parallel` threads=6. Speed: `clean 100x 0.009s`, `chunk 20x 0.009s`, `cpp 100x 0.004s` (`tests/test_benchmark.py:1`).
+# sources: engram.md | context: 98 tok | gen: 412 ms
+```
 
-## Quick Start
+Works with **Ollama** (`--model qwen3:0.6b`, zero extra deps) or **GGUF paths** (`--model model.gguf`, via llama-cpp-python). No model attached? `ask` prints the grounded, sourced context block anyway — the knowledge layer works standalone.
+
+## Measured, not claimed
+
+```
+strategy       kind   ram   index    lat ms   RAM MB  ctx tok
+engram         memory low   none     0.20     0.002     46.0
+hipporag       corpus med   graph    2.39     0.014     25.5
+hybrid         corpus med   tfidf    2.60     0.007     82.0
+...            (14 strategies — novium bench --docs ./my-notes)
+```
+
+- **Binary pack: ~950k engrams per GB** (measured 50k streaming write, 1,126 B/engram; fp16/int8/none embed modes)
+- **Knowledge capacity** (2 bits/param law, ICLR 2025): 0.6B ≈ 150 MB, 3B ≈ 750 MB, 7B ≈ 1.75 GB — a 1 GB substrate is 3–7B-class *storage*, 100% extractable vs ~10–40% parametric
+- **Retrieval ≈ 10–25× parameter equivalence on covered knowledge** (kNN-LM, RETRO — ICLR/ICML)
+- **Knowledge-equivalence eval included**: `novium eval --model tiny.gguf --big 7b.gguf` measures the lift on your own corpus instead of trusting claims
+
+## What it is / what it isn't
+
+| ✅ | ❌ |
+|---|---|
+| Domain factuality with citations | reasoning / math / generation polish (model's job) |
+| Memory that sharpens with use (RL) | general world knowledge beyond your corpus |
+| Native llama.cpp control vectors | fine-tuning the base model (that's skill packs, opt-in) |
+| 12 GB-class hardware, SSD-first | VRAM-hogging indexes |
+
+## The GGUF substrate
+
+- **Cortex control vectors** — compiled from your docs, load natively: `llama-server -m base.gguf --control-vector cortex_X.gguf` (no training; PCA over activation pairs)
+- **`.nengram` shards** — fingerprinted GGUF containers (model family, tokenizer hash), 1k engrams ≈ 25 KB index
+- **kNN decode leg** — `p = (1−λ)·p_model + λ·p_kNN`, entropy-gated so the SSD is touched only when the model is unsure
+- **Skill packs** — Gekhman-filtered LoRA/DoRA (never trains on unknown facts — that teaches hallucination), DARE/TIES composition, GGUF-LoRA export
+
+## Also a full RAG engine
+
+10 ingest loaders (PDF/DOCX/PPTX/XLSX/EPUB/audio+whisper/images+OCR/code/URLs), 3 chunkers, 8 export formats (JSONL/JSON/CSV/MD/Parquet/Chroma/SQLite+FTS5/BM25), C++-accelerated hot paths, incremental builds, drop-zone UIs (desktop + web), and an agent bridge that turns the [Novium Operator Skill](https://github.com/Invarisum/Novium-Agent-skill)'s markdown memory into this substrate.
+
+## Install
 
 ```bat
-pip install -r requirements.txt
-# optional: pip install pymupdf pytesseract sentence-transformers chromadb pyarrow faster-whisper ebooklib watchdog tkinterdnd2 faiss-cpu
-pip install pybind11 && cpp\build.bat
-python tests/test_pipeline.py && python tests/test_exporters.py && python tests/test_cpp.py  # all PASS
-python tests/test_engram.py && python tests/test_hybrid.py  # engram + retrieval PASS
-python tests/test_scheduler.py && python tests/test_context.py  # scheduler + context PASS
-python tests/test_steering.py && python tests/test_shard.py && python tests/test_knnlm.py  # substrate PASS
-python tests/test_training.py && python tests/test_distill.py && python tests/test_edit_facts.py  # training PASS
-python tests/test_strategies.py  # all kinds of RAG + engram PASS
-python -m rag_engine.retrieval.strategies output --bench  # resource bench: latency/RAM/context per strategy
-python search.py --strategy hipporag "quantum qubits"     # pick any RAG strategy
-python cli.py -i skeleton/01_drop_here -o output --format csv --log INFO
-python search.py  # engram recall or hybrid search over the built dataset
+pip install git+https://github.com/Invarisum/Novium-RAG-Dataset-compiler.git   # core + CLI (novium-ks)
+pip install -e ".[all]"                # from a clone: + ingest loaders, embeddings, gguf, faiss
+pip install -e ".[runtime]"            # + llama-cpp-python for direct GGUF answering
 ```
 
-Config via `config.example.json:1` or `--config`, ignore via `.ragignore:1`, hidden-path safe for workspace `..... to dataset` `utils/helpers.py:43`.
+Python 3.10–3.13 · Windows/Linux/macOS · Apache-2.0 models, MIT code. (PyPI release queued right after the GitHub ship.)
 
-## Outputs — Your Choosing
+## Docs
 
-- **.csv** `vectorstore/exporter.py:38` — `id,text,source,doc_type,title,chunk_index,metadata,char_len,est_tokens,embedding` (full if <2000 rows else preview + `.npy` sidecar)
-- **.json** `exporter.py:21` — array + schema assert
-- **.md** `exporter.py:57` — summary + per-file + TOC anchors + page/token
-- **.jsonl** — `qa` flags, **.parquet** — HF, **chroma_db/**, **.db** — SQLite+FTS5
-- **.faiss** `exporter.py:export_faiss` — ANN index (flat exact <20k rows, IVF above) + `.meta.jsonl` sidecar
-
-## Engram Mode — RAG **or** Memory
-
-Same pipeline, different brain: `--formats engram` compiles chunks into an **agent memory pack** `rag_engine/engram/compiler.py:1`:
-
-- **engram_pack.jsonl** — memory traces, each with `type` (semantic/episodic/procedural), `importance` + `strength` scores, `keywords`/`entities`, `associations` (semantic cosine + shared-entity + sequence links), `sources`, `tags`
-- **brain.json** — concept graph (shared entities/topics), co-occurrence edges, topic clusters, timeline
-- **Consolidation** — near-duplicate chunks merge into stronger engrams (`strength` 0.5→1.0, `--no-consolidate` to disable)
-- **Recall** — `rag_engine/engram/retriever.py:1` `EngramRetriever.pack.recall(query)` — activation = relevance × importance × recency (half-life `engram_decay_days`) + one-hop association spread; `touch()` access stats persist via `save()`
-- **Decay + RL scheduler** — `rag_engine/engram/scheduler.py:1` `python -m rag_engine.engram.scheduler output` — untouched engrams fade (strength half-life), recalls pay reward R into a delta rule `s ← s + α(R − s)` (RL), weak ones archive to `engram_pruned.jsonl` (`--restore` brings them back)
-
-```python
-from rag_engine.engram.retriever import EngramRetriever
-r = EngramRetriever("output/engram_pack.jsonl")
-hits = r.recall("how to extract text from a photo", k=3)   # [{engram, activation}]
-
-from rag_engine.engram.scheduler import run_cycle
-run_cycle("output/engram_pack.jsonl")                      # decay + reinforce + prune
-
-from rag_engine.engram.context import context_for_query
-ctx, stats = context_for_query("output/engram_pack.jsonl", "ocr a photo")  # P1 budgeted context
-
-from rag_engine.engram.steering import compile_cortex, MockBackend
-compile_cortex("output/engram_pack.jsonl", "output/brain.json", "output",
-               backend=MockBackend(), model_hint="qwen2.5")               # P2 → --control-vector
-
-from rag_engine.engram.shard import build_shard, export_cvec_from_shard
-build_shard("output/engram_pack.jsonl", "output/novium.nengram.gguf")     # P-GGUF SSD shard
-
-from rag_engine.engram.knnlm import build_store_from_pack, KnnDecoder
-build_store_from_pack("output/engram_pack.jsonl", "output/knn_store.qk")  # P3 decode blending
-
-from rag_engine.training.qa import build_qa_dataset
-from rag_engine.training.train_lora import train_skill_pack, LoRATrainConfig
-build_qa_dataset("output/engram_pack.jsonl", "output/qa.jsonl")           # P4 Gekhman-filtered
-train_skill_pack("output/qa.jsonl", "output/skill", cfg=LoRATrainConfig(gekhman_filter=True))
-```
-
-## Hybrid Retrieval — BM25 + Vector + RRF
-
-`rag_engine/retrieval/hybrid.py:1` `HybridSearcher` — Okapi BM25 + cosine vector leg + **Reciprocal Rank Fusion** + lexical rerank (keyword coverage + exact-phrase bonus). No heavy deps; vector leg activates when you pass `query_embed_fn` (use `Embedder.embed_query` for BGE-prefixed queries). `search.py` auto-picks engram recall if a pack exists, else hybrid over `rag_dataset.jsonl`.
-
-## Project Tree
-
-```
-rag_engine/  loaders/ chunking/ embeddings/ vectorstore/ engram/ retrieval/ utils/
-cpp/  skeleton/  tests/  ingest/  output/  examples/
-cli.py  search.py  app.py  config.example.json  requirements.txt
-FEATURES.md  TODO.md  ERRORS_AND_BUGS.md  README.md
-```
-
-## Verification
-
-```bat
-python cli.py -i ingest -o my.csv --format csv && cat output/rag_dataset.csv | head
-python cli.py -i ingest --formats engram && python search.py "ocr photo text"
-python tests/test_engram.py && python tests/test_hybrid.py && python tests/test_faiss_export.py
-python -c "import rag_engine_cpp; print(rag_engine_cpp.version())"  # 2.0.0-cpp16.1-parallel
-```
+- `FEATURES.md` — full feature matrix with `path:line` refs
+- `SMALL_WEIGHTS_RESEARCH.md` — the research: RAG/engram/steering/LoRA/editing/memory-layers, capacity math, hardware reality, community model digest
+- `TODO.md` — done vs pending · `RELEASE_NOTES.md` — v1.1.0 changelog
