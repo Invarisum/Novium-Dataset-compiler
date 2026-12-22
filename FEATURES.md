@@ -1,4 +1,4 @@
-# FEATURES — Universal RAG Dataset Engine v4 (P1–P7 complete)
+# FEATURES — Novium Knowledge Substrate v1.1 (P1–P7 complete)
 
 Comprehensive feature list with file references (`path:line`).
 

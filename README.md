@@ -1,4 +1,4 @@
-# Novium Knowledge Substrate v5 — *increase what the model knows, at minimal resource cost*
+# Novium Knowledge Substrate v1.1 — *increase what the model knows, at minimal resource cost*
 
 **Project goal:** make an AI model know more — **without spending much system resource**. What started as a RAG dataset compiler is now the full knowledge layer:
 

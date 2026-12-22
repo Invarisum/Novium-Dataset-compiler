@@ -1,4 +1,4 @@
-# TODO — RAG Dataset Engine → Novium Knowledge Substrate
+# TODO — Novium Knowledge Substrate v1.1 (release: Dec 23, 20:00)
 
 **Status 2026-12-22: 10/10 for the Christmas goal** — *increase what the model knows, at minimal resource cost, via RAG (all kinds) + engram*: 14-strategy RAG registry (incl. graph_rag, hipporag PPR, rag_fusion, hyde, adaptive router, engram + engram_rag) + resource bench proving engram recall at 0.23 ms / 0.002 MB / 46 ctx tokens (tiny mode). P1–P7 complete. 74 tests passing.
 

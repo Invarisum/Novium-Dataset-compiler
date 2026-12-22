@@ -1,6 +1,6 @@
 {
   "name": "novium_rag_compiler",
-  "version": "2.0.0",
+  "version": "1.1.0",
   "edition": "2026",
   "kind": "dataset",
   "description": "Novium knowledge substrate \u2014 increase what an AI model knows at minimal system-resource cost: RAG datasets (all strategies) + engram memory packs, pluggable into GGUF runtimes",
