@@ -89,3 +89,6 @@ config.local.json
 # local model weights (test artifacts)
 *.gguf
 
+
+novium_demo_docs/
+novium_demo_out/
