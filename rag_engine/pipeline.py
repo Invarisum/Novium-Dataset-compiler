@@ -13,6 +13,7 @@ from .loaders.code_loader import CodeLoader
 from .loaders.video_loader import VideoLoader
 from .loaders.epub_loader import EpubLoader
 from .loaders.url_loader import UrlLoader
+from .loaders.transcript_loader import TranscriptLoader
 from .chunking.chunker import Chunker
 from .embeddings.embedder import Embedder
 from .vectorstore.exporter import export_jsonl, export_hf_parquet, export_chroma
@@ -26,7 +27,7 @@ class RAGPipeline:
         self.config = config
         setup_logging(config.log_level)
         self.registry = LoaderRegistry()
-        for loader in [TextLoader(), PdfLoader(), DocxLoader(), PptxLoader(), XlsxLoader(), ImageLoader(), CodeLoader(), VideoLoader(), EpubLoader()]:
+        for loader in [TextLoader(), PdfLoader(), DocxLoader(), PptxLoader(), XlsxLoader(), ImageLoader(), CodeLoader(), VideoLoader(), EpubLoader(), TranscriptLoader()]:
             self.registry.register(loader)
         self.url_loader = UrlLoader()
         self.chunker = Chunker(chunk_size=config.chunk_size, chunk_overlap=config.chunk_overlap, respect_code=config.respect_code_blocks, mode=config.chunk_mode, min_chunk_chars=config.min_chunk_chars)

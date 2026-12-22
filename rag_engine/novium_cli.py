@@ -312,6 +312,25 @@ def cmd_recall_agent(args):
     return 0
 
 
+def cmd_build_pack(args):
+    from .packcompiler import compile_pack
+    stats = compile_pack(args.name, args.out, args.budget_gb,
+                         paths=args.docs, urls=args.urls,
+                         pack_format=args.pack_format, pack_embed_mode=args.pack_embed_mode)
+    st = stats.get("pack_stats", stats)
+    print(f"OK pack '{st['name']}': {st['engrams']} engrams -> {st['pack']} "
+          f"({st['budget_used']/1_000_000_000:.2f} GB / {st['budget_gb']} GB)")
+    return 0
+
+
+def cmd_pack_status(args):
+    from .packcompiler import PackCompiler
+    pc = PackCompiler(args.name, pathlib.Path(args.out), args.budget_gb)
+    m = json.loads(pc.manifest_path.read_text(encoding="utf-8"))
+    print(json.dumps(m, indent=2))
+    return 0
+
+
 def cmd_cycle_agent(args):
     from .agent_bridge.compile_agent import run_cycle
     rep = run_cycle(args.agent_root, args.out)
@@ -382,6 +401,20 @@ def main(argv=None):
     p = sub.add_parser("cycle-agent", help="RL decay/reinforce/prune cycle for an agent's memory")
     p.add_argument("agent_root"); p.add_argument("-o", "--out", default=None)
     p.set_defaults(fn=cmd_cycle_agent)
+
+    p = sub.add_parser("build-pack", aliases=["pack"], help="compile files/URLs into an engram pack (budgeted, resumable)")
+    p.add_argument("name"); p.add_argument("-o", "--out", default="packs")
+    p.add_argument("--docs", nargs="*", default=[], help="files/folders to ingest")
+    p.add_argument("--urls", nargs="*", default=[], help="URLs to fetch and ingest")
+    p.add_argument("--budget-gb", type=float, default=1.0, help="byte budget in GB")
+    p.add_argument("--pack-format", choices=["jsonl", "binary"], default="binary")
+    p.add_argument("--pack-embed-mode", choices=["fp16", "int8", "none"], default="fp16")
+    p.set_defaults(fn=cmd_build_pack)
+
+    p = sub.add_parser("pack-status", help="show pack manifest state")
+    p.add_argument("name"); p.add_argument("-o", "--out", default="packs")
+    p.add_argument("--budget-gb", type=float, default=1.0)
+    p.set_defaults(fn=cmd_pack_status)
 
     args = ap.parse_args(argv)
     if getattr(args, "docs", None) is None and args.cmd in ("build",):

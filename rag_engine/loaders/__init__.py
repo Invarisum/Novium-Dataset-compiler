@@ -9,4 +9,5 @@ from .code_loader import CodeLoader
 from .url_loader import UrlLoader
 from .video_loader import VideoLoader
 from .epub_loader import EpubLoader
-__all__ = ["Document","LoaderRegistry","TextLoader","PdfLoader","DocxLoader","PptxLoader","XlsxLoader","ImageLoader","CodeLoader","UrlLoader","VideoLoader","EpubLoader"]
+from .transcript_loader import TranscriptLoader
+__all__ = ["Document","LoaderRegistry","TextLoader","PdfLoader","DocxLoader","PptxLoader","XlsxLoader","ImageLoader","CodeLoader","UrlLoader","VideoLoader","EpubLoader","TranscriptLoader"]
