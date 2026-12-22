@@ -46,7 +46,7 @@
 - [ ] **Semantic chunk** embedding-aware (currently paragraph packing, not cosine) — add `sentence-transformers` splitter `chunker.py:177`
 - [ ] **Cross-encoder rerank** — optional ST cross-encoder in `retrieval/hybrid.py` (lexical rerank only today)
 - [ ] **Watch-loop scheduler** — run scheduler cycle automatically after incremental builds in `skeleton/watch.py`
-- [ ] **Security** `web_drop.py:145` no auth/rate-limit; add token + upload cap
+- [x] **Security** web_drop hardened 2026-12-23 (pentest + fix): token auth (fail-closed) + Host allowlist (DNS-rebinding) + upload cap + traversal-safe paths + HTML escaping + security headers — evidence in `SECURITY_AUDIT.md`
 - [ ] **Scale** chunking as map-reduce for 100k+ files (currently single-process loop `pipeline.py:256`)
 - [ ] **CI** GitHub Actions for `tests/*` + cpp matrix (win/linux)
 - [ ] **Symlink test** — automated test for loop protection `pipeline.py:36`
@@ -95,7 +95,7 @@
 - [ ] **Cross-encoder rerank** — optional ST cross-encoder in `retrieval/hybrid.py` (lexical rerank only today)
 - [ ] **Real-model cortex capture validation** — run `TransformersBackend` on a small HF model, A/B the exported cvec GGUFs in llama.cpp (P2 is mock-verified; torch path ready)
 - [ ] **Runtime shim** — llama-cpp-python decode loop wiring `KnnDecoder` + cvec + context (all pieces exist; needs llama-cpp-python install)
-- [ ] **Security** `web_drop.py:145` no auth/rate-limit; add token + upload cap
+- [x] **Security** web_drop hardened 2026-12-23 (pentest + fix): token auth (fail-closed) + Host allowlist (DNS-rebinding) + upload cap + traversal-safe paths + HTML escaping + security headers — evidence in `SECURITY_AUDIT.md`
 - [ ] **Scale** chunking as map-reduce for 100k+ files (currently single-process loop `pipeline.py:256`)
 - [ ] **CI** GitHub Actions for `tests/*` + cpp matrix (win/linux)
 - [ ] **Symlink test** — automated test for loop protection `pipeline.py:36`

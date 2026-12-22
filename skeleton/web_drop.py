@@ -2,7 +2,7 @@
 """
 Web Drop - refined: streaming upload, progress, search, chunk options, file list
 """
-import sys, pathlib, json, re, shutil, tempfile, types, threading, webbrowser, urllib.parse, mimetypes, logging
+import sys, pathlib, json, re, shutil, tempfile, types, threading, webbrowser, urllib.parse, mimetypes, logging, os, secrets, html
 ROOT = pathlib.Path(__file__).resolve().parent
 REPO = ROOT.parent if (ROOT.parent / "rag_engine").exists() else ROOT
 if str(REPO) not in sys.path:
@@ -10,6 +10,11 @@ if str(REPO) not in sys.path:
 from http.server import HTTPServer, BaseHTTPRequestHandler
 DROP = ROOT / "01_drop_here"
 OUT = ROOT / "03_dataset"
+# Security: token auth (fail-closed; auto-generated unless pinned via env), upload cap,
+# strict Host allowlist (DNS-rebinding defense). Bind stays 127.0.0.1.
+TOKEN = os.environ.get("NOVIUM_WEB_TOKEN") or secrets.token_urlsafe(16)
+MAX_UPLOAD_MB = float(os.environ.get("NOVIUM_WEB_MAX_MB", "200"))
+ALLOWED_HOSTS = {"127.0.0.1:8000", "localhost:8000"}
 
 HTML = r"""<!doctype html>
 <meta charset="utf-8">
@@ -72,6 +77,7 @@ pre{background:#0b0d10;border:1px solid #1f2430;border-radius:8px;padding:10px;o
  <pre id="preview">No build yet. Drop files & hit Build.</pre>
 </div>
 <script>
+const TOK="__NOVIUM_TOKEN__";
 const drop=document.getElementById('drop'), f1=document.getElementById('file'), f2=document.getElementById('file2'), list=document.getElementById('list'), up=document.getElementById('up'), status=document.getElementById('status'), preview=document.getElementById('preview'), cnt=document.getElementById('cnt');
 let staged=[];
 function addFiles(fs){ for(let f of fs) staged.push(f); render(); upload(staged.slice(-fs.length)); }
@@ -84,12 +90,12 @@ f2.addEventListener('change', ()=>addFiles(f2.files));
 async function upload(files){
  up.textContent='Uploading '+files.length+'…';
  let fd=new FormData(); for(let f of files) fd.append('files', f);
- let r=await fetch('/upload', {method:'POST', body:fd}); let j=await r.json(); status.textContent=j.msg; up.textContent='';
+ let r=await fetch('/upload', {method:'POST', body:fd, headers:{'X-Novium-Token':TOK}}); let j=await r.json(); status.textContent=j.msg; up.textContent='';
 }
 async function build(){
  let btn=document.getElementById('build'); btn.disabled=true; status.textContent='Building…';
  let body={urls:document.getElementById('urls').value, chunk_size:+document.getElementById('cs').value, overlap:+document.getElementById('ov').value, mode:document.getElementById('mode').value, embedding:document.getElementById('emb').value, fmt:document.getElementById('fmt').value};
- let r=await fetch('/build', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+ let r=await fetch('/build', {method:'POST', headers:{'Content-Type':'application/json','X-Novium-Token':TOK}, body:JSON.stringify(body)});
  let j=await r.json(); status.textContent=j.msg||'Done'; preview.textContent=JSON.stringify(j, null, 2); btn.disabled=false;
 }
 </script>
@@ -150,31 +156,73 @@ def parse_multipart(handler):
     return items
 
 class Handler(BaseHTTPRequestHandler):
+    def _authorized(self):
+        if self.headers.get("X-Novium-Token") == TOKEN:
+            return True
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        if q.get("token", [""])[0] == TOKEN:
+            return True
+        return f"novium_token={TOKEN}" in (self.headers.get("Cookie") or "")
+
+    def _guard(self):
+        """Host allowlist (DNS-rebinding defense) + token auth (unauth/CSRF defense)."""
+        if self.headers.get("Host", "") not in ALLOWED_HOSTS:
+            self.send_error(403, "bad host"); return False
+        if self._authorized():
+            return True
+        self.send_response(401); self.send_header("Content-Type","application/json"); self.end_headers()
+        self.wfile.write(json.dumps({"error": "unauthorized: pass X-Novium-Token header or ?token= (printed at server start)"}).encode())
+        return False
+
+    def send_response(self, code, message=None):
+        super().send_response(code, message)
+        # Security headers on every response (DAST MED/LOW: missing headers)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+
+    def _safe_out(self, name):
+        """Resolve a user-supplied name under OUT; None if it escapes (path traversal)."""
+        base = OUT.resolve()
+        p = (base / name).resolve()
+        try:
+            p.relative_to(base)
+        except ValueError:
+            return None
+        return p
+
     def do_GET(self):
-        if self.path in ("/","/index.html"):
-            self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers()
-            self.wfile.write(HTML.encode())
+        if not self._guard():
+            return
+        route = urllib.parse.urlparse(self.path).path
+        if route in ("/","/index.html"):
+            self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
+            if "token=" in self.path:
+                self.send_header("Set-Cookie", f"novium_token={TOKEN}; Path=/; SameSite=Strict")
+            self.end_headers()
+            self.wfile.write(HTML.replace("__NOVIUM_TOKEN__", TOKEN).encode())
         elif self.path.startswith("/dataset"):
             OUT.mkdir(parents=True, exist_ok=True)
             files = list(OUT.glob("*"))
-            html = "<h2>03_dataset/</h2><ul>" + "".join(f'<li><a href="/file?name={urllib.parse.quote(f.name)}">{f.name}</a> ({f.stat().st_size} bytes) - <a href="/view?name={urllib.parse.quote(f.name)}">view</a></li>' for f in files) + "</ul><a href='/'>back</a>"
+            page = "<h2>03_dataset/</h2><ul>" + "".join(f'<li><a href="/file?name={urllib.parse.quote(f.name)}">{f.name}</a> ({f.stat().st_size} bytes) - <a href="/view?name={urllib.parse.quote(f.name)}">view</a></li>' for f in files) + "</ul><a href='/'>back</a>"
             self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers()
-            self.wfile.write(html.encode())
+            self.wfile.write(page.encode())
         elif self.path.startswith("/view"):
             q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             name=q.get("name",[""])[0]
-            p=OUT/name
-            if p.exists():
-                txt=p.read_text(encoding="utf-8", errors="ignore")[:20000]
+            p=self._safe_out(name)
+            if p is not None and p.exists():
+                txt=html.escape(p.read_text(encoding="utf-8", errors="ignore")[:20000])
                 self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers()
                 self.wfile.write(f"<pre>{txt}</pre><a href='/dataset'>back</a>".encode())
             else: self.send_error(404)
         elif self.path.startswith("/file"):
             q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             name=q.get("name",[""])[0]
-            p=OUT/name
-            if p.exists() and p.is_file():
-                self.send_response(200); self.send_header("Content-Type","application/octet-stream"); self.send_header("Content-Disposition", f"attachment; filename={name}"); self.end_headers()
+            p=self._safe_out(name)
+            if p is not None and p.exists() and p.is_file():
+                safe_name=re.sub(r"[^A-Za-z0-9._-]", "_", name)
+                self.send_response(200); self.send_header("Content-Type","application/octet-stream"); self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"'); self.end_headers()
                 self.wfile.write(p.read_bytes())
             else: self.send_error(404)
         elif self.path.startswith("/brain"):
@@ -189,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
             topics="".join(f"<div class='card'><b>#{t['size']} {', '.join(t['keywords'][:4])}</b>{t['summary'][:80]}</div>" for t in b.get("topics",[])[:12]) or "<p>none</p>"
             timeline="".join(f"<span class='badge'>{m}: {n}</span> " for m,n in b.get("timeline",[])) or "<span class='badge'>no timeline</span>"
             edges="".join(f"<li>{e['a']} ↔ {e['b']} <span class='badge'>w={e['weight']}</span></li>" for e in b.get("edges",[])[:25]) or "<li>none</li>"
-            html=f"""<!doctype html><meta charset=utf-8><title>Brain</title>
+            page=f"""<!doctype html><meta charset=utf-8><title>Brain</title>
 <style>body{{margin:0;font-family:Segoe UI,system-ui;background:#0f1115;color:#e6e8eb;padding:20px}}
 h2{{margin:8px 0}} table{{border-collapse:collapse;width:100%;max-width:700px}} td,th{{border:1px solid #242a38;padding:5px 8px;font-size:13px}}
 th{{background:#1a1d24;text-align:left}} .badge{{background:#1f2430;border-radius:999px;padding:2px 8px;font-size:11px;color:#aab0b8}}
@@ -204,7 +252,7 @@ th{{background:#1a1d24;text-align:left}} .badge{{background:#1f2430;border-radiu
 <h3>Topics</h3><div class=grid>{topics}</div>
 <p><a href='/'>← back</a> · <a href='/dataset'>dataset</a> · <a href='/search'>recall</a></p>"""
             self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers()
-            self.wfile.write(html.encode())
+            self.wfile.write(page.encode())
         elif self.path.startswith("/api/context"):
             q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q",[""])[0]
             from rag_engine.engram.retriever import find_pack
@@ -244,7 +292,7 @@ th{{background:#1a1d24;text-align:left}} .badge{{background:#1f2430;border-radiu
             self.wfile.write(json.dumps({"hits":hits}).encode())
         elif self.path.startswith("/search"):
             self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers()
-            html = r"""<form>Query <input name=q><button>Search</button></form><div id=res></div><script>
+            page = r"""<form>Query <input name=q><button>Search</button></form><div id=res></div><script>
 const p=new URLSearchParams(location.search); const q=p.get('q');
 function render(hits, mode){document.getElementById('res').innerHTML=hits.map(h=>mode=='engram'
  ?`<div style='border:1px solid #333;margin:8px;padding:8px'><b>[${h.activation}] ${h.type}</b> imp=${h.importance} str=${h.strength} — ${h.source}<br><span style='color:#9aa0a6;font-size:12px'>${(h.keywords||[]).join(', ')}</span><pre>${h.text.slice(0,600)}</pre></div>`
@@ -253,7 +301,7 @@ if(q){fetch('/api/recall?q='+encodeURIComponent(q)).then(r=>r.json()).then(j=>{
  if(j.hits&&j.hits.length){render(j.hits,'engram')}
  else{return fetch('/api/search?q='+encodeURIComponent(q)).then(r=>r.json()).then(j2=>render(j2.hits||[],'kw'))}
 }).catch(()=>{})} </script>"""
-            self.wfile.write(html.encode())
+            self.wfile.write(page.encode())
         elif self.path.startswith("/api/search"):
             q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q",[""])[0]
             import json as js
@@ -271,11 +319,21 @@ if(q){fetch('/api/recall?q='+encodeURIComponent(q)).then(r=>r.json()).then(j=>{
             self.send_error(404)
 
     def do_POST(self):
+        if not self._guard():
+            return
         if self.path=="/upload":
+            max_bytes=int(MAX_UPLOAD_MB*1024*1024)
+            try: clen=int(self.headers.get("Content-Length",0) or 0)
+            except ValueError: clen=0
+            if clen>max_bytes:
+                self.send_error(413,f"upload exceeds {MAX_UPLOAD_MB:g} MB cap"); return
             count=0
             for item in parse_multipart(self):
                 if item.filename:
-                    ext=pathlib.Path(item.filename).suffix.lower()
+                    fname=pathlib.Path(item.filename.replace("\\","/")).name
+                    if (not fname or fname in (".","..") or len(fname)>200 or any(ord(c)<32 for c in fname)):
+                        continue
+                    ext=pathlib.Path(fname).suffix.lower()
                     sub="documents"
                     if ext in (".mp4",".mkv",".avi",".mov",".webm",".mp3",".wav",".m4a",".flac",".ogg"): sub="videos"
                     elif ext in (".png",".jpg",".jpeg",".webp",".bmp",".tiff",".gif",".heic"): sub="photos"
@@ -283,10 +341,20 @@ if(q){fetch('/api/recall?q='+encodeURIComponent(q)).then(r=>r.json()).then(j=>{
                     elif ext in (".md",".txt",".rst",".json",".yaml"): sub="notes"
                     elif ext in (".py",".js",".ts",".java",".cpp",".c",".go",".rs"): sub="code"
                     dest=DROP/sub; dest.mkdir(parents=True, exist_ok=True)
-                    out=dest/pathlib.Path(item.filename).name
-                    # stream to avoid RAM
+                    out=dest/fname
+                    # stream to avoid RAM; enforce per-file cap
+                    written=0; too_big=False
                     with open(out, "wb") as f:
-                        shutil.copyfileobj(item.file, f)
+                        while True:
+                            chunk=item.file.read(1<<20)
+                            if not chunk: break
+                            written+=len(chunk)
+                            if written>max_bytes:
+                                too_big=True; break
+                            f.write(chunk)
+                    if too_big:
+                        out.unlink(missing_ok=True)
+                        self.send_error(413,f"file exceeds {MAX_UPLOAD_MB:g} MB cap"); return
                     count+=1
             self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps({"msg": f"Uploaded {count} → 01_drop_here/"}).encode())
@@ -337,9 +405,11 @@ if __name__ == "__main__":
     httpd=HTTPServer(("127.0.0.1", port), Handler)
     url=f"http://127.0.0.1:{port}"
     print(f"[web_drop] {DROP.resolve()} -> {OUT.resolve()}")
-    print(f"[web_drop] Open {url}")
+    print(f"[web_drop] token: {TOKEN}")
+    print(f"[web_drop] upload cap: {MAX_UPLOAD_MB:g} MB (NOVIUM_WEB_MAX_MB) | host allowlist: {sorted(ALLOWED_HOSTS)}")
+    print(f"[web_drop] Open {url}/?token={TOKEN}")
     try:
-        threading.Timer(0.7, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.7, lambda: webbrowser.open(f"{url}/?token={TOKEN}")).start()
     except: pass
     try: httpd.serve_forever()
     except KeyboardInterrupt: print("\nStopped")

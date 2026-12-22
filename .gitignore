@@ -86,6 +86,9 @@ logs/
 secrets.toml
 config.local.json
 
+# Stress/audit artifacts (framework output - regenerate, never commit)
+stress-artifacts/
+
 # local model weights (test artifacts)
 *.gguf
 
