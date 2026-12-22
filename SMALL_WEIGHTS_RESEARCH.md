@@ -358,3 +358,33 @@ The marketing sentence — *"natively plugs into any GGUF"* — becomes an engin
 - *S-LoRA* — arXiv:2311.03285; Punica — arXiv:2310.18547
 - *Medusa* — arXiv:2401.10774; *EAGLE* — arXiv:2401.15077
 - Sparse upcycling — arXiv:2410.07524; *Sparse Upcycling* (Google) — Komatsuzaki et al.
+
+---
+
+## 11. The "engram" landscape in AI (digest, 2026-12-22)
+
+Independent validation + upgrade paths discovered while researching the term:
+
+**Memory systems (our lane — validated).** **ENGRAM** (arXiv:2511.12960, Nov 2025): typed memory
+(episodic/semantic/procedural — our exact taxonomy) via one router+retriever → SOTA on LoCoMo,
++15 pts over full-context on LongMemEval at ~1% of tokens. **ENGRAM-R** (arXiv:2511.12987): fact
+cards + typed retrieval for reasoning models → −85% input, −75% reasoning tokens at equal accuracy.
+Ecosystem: several OSS "engram" agent-memory projects (one 8.6k★ Go+SQLite+MCP; ACT-R activation
+decay + Hebbian association designs mirror our RL scheduler). Lesson: typed stores + simple dense
+retrieval beat complex knowledge-graph pipelines.
+
+**Weight engrams (the P6/P4 upgrade path).** **"AI Engram: In Search of Memory Traces in AI"**
+(ICML 2026, arXiv:2606.14997): isolates the causal per-concept weight trace from a trained model in
+closed form — `W⁺ = ΔW · Σ⁺(Σ⁺ + Σ⁻)†` where Σ± are uncentered covariances of target vs reference
+inputs (the four neuroscience criteria → algebraic constraints). Enables **composable
+inject/erase by linear arithmetic, no iterative optimization** — demonstrated MLP→LLM. This is the
+principled replacement for our P6 heuristic ledger: the engram pack could compile into *actual
+per-concept weight traces*. Also **Grafting** (Panigrahi et al. 2023): grafting **0.01%** of
+fine-tuned ΔW recovers **95%** of fine-tuned performance — the ICLR-2025 blogpost
+("In Search of the Engram in LLMs") names such parameter subsets *synaptic engrams*; validates
+extreme sparsity in our skill packs / task vectors.
+
+**Architectures.** Engram Neural Network (arXiv:2507.21474): RNN + explicit differentiable engram
+matrix with Hebbian plasticity, LSTM-competitive on WikiText-103 with interpretable traces.
+Neuroscience anchor: Semon (1921); Josselyn & Tonegawa 2020; dynamic engram consolidation
+(nature/PMC 2024).
