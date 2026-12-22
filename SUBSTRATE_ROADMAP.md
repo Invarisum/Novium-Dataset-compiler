@@ -1,6 +1,6 @@
 # SUBSTRATE_ROADMAP — agent-skill-side features for the Knowledge Substrate
 
-**Provenance:** pre-ship audit of sibling repo `Novium-Agent-skill` v1.2.0 (commit `a0b5584`). Items **D2, D3, D5, E1, E2** from that audit are substrate-side by nature — they live here. Skill-side counterparts already shipped (D1 entry format, D4 injection rule, D6 merge strategy, E4/T14-T15 harness checks, E5 `--gate`, E3 local-tier docs): do not rebuild them here.
+**Provenance:** pre-ship audit of sibling repo `Novium-Agent-skill` v1.1-b1 (commit `a0b5584`). Items **D2, D3, D5, E1, E2** from that audit are substrate-side by nature — they live here. Skill-side counterparts already shipped (D1 entry format, D4 injection rule, D6 merge strategy, E4/T14-T15 harness checks, E5 `--gate`, E3 local-tier docs): do not rebuild them here.
 
 **Contract constraints (hard):**
 - `novium.json` (skill repo) declares `agent_bridge: ">=1.0"` — every addition stays backward-compatible: v1 packs must keep loading, new fields optional. Handshake: `agent_bridge/recall.py:25` `check_compat()`.
@@ -64,4 +64,4 @@
 
 1. **D5** (smallest; rewards already recorded) → 2. **D3** (format already written skill-side) → 3. **D2** → 4. **E1** → 5. **E2**.
 
-Target: substrate **v1.2** alongside skill v1.2.0. Every item: test in `tests/`, `FEATURES.md` reference, TODO.md checkbox (per HOW TO CONTRIBUTE).
+Target: substrate **v1.2** alongside skill v1.1-b1. Every item: test in `tests/`, `FEATURES.md` reference, TODO.md checkbox (per HOW TO CONTRIBUTE).

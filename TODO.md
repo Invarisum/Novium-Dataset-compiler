@@ -103,7 +103,7 @@
 - [ ] **Docs** API docstrings + generated `docs/` via pdoc
 
 ## PENDING — Substrate-side agent-skill features (v1.2 candidates)
-Full specs in `SUBSTRATE_ROADMAP.md` (from Novium-Agent-skill v1.2.0 audit, commit a0b5584). Contract: `agent_bridge >=1.0`, backward-compatible packs only.
+Full specs in `SUBSTRATE_ROADMAP.md` (from Novium-Agent-skill v1.1-b1 audit, commit a0b5584). Contract: `agent_bridge >=1.0`, backward-compatible packs only.
 - [ ] **D5 Outcomes dashboard** — `novium-ks outcomes-agent` over `rewards.jsonl` (`agent_bridge/recall.py:69`) — S
 - [ ] **D3 Temporal edges** — parse `status: superseded-by <id>` (`agent_bridge/ingest.py:38`) → pack `supersedes` field → retriever/scheduler filtering — M
 - [ ] **D2 Core memory blocks** — `core_blocks.json` from compiler, always prepended by `recall.py:45`, ≤300 tokens — S-M
