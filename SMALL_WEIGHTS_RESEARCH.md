@@ -476,3 +476,24 @@ dense fallback; Qwen3.8-Flash-Next (176.9B MoE) the 64 GB+ quality king; Inkling
 **Fingerprint priority list for cortex vectors / kNN stores / skill packs:**
 Qwen3 (0.6B/1.7B/4B/8B/14B/32B), Qwen3.5 (4B/9B), Qwen3.8-27B, Qwen4-35B-A3B,
 Gemma 4 (E4B/12B/26B-A4B), gpt-oss-20b, Inkling-2-Mini.
+
+
+---
+
+## 15. Context utilization — findings → countermeasures (2026-12-22)
+
+The “go deeper on context” thread, grounded in community measurements:
+
+| Finding (source) | Novium countermeasure (shipped) |
+|---|---|
+| Lost in the middle: facts found 50/73/5 across start/middle/end thirds (Gemma 4 E2B, measured) | **u-shape ordering** — best engram first, second-best last (primacy + recency); \uild_context(order=”u-shape”)\ |
+| Context rot: 52→14→7→4 facts at 16k→32k→64k→98k | **sentence compression** — per-engram query-relevant extraction; 139→93 tokens measured |
+| Small models copy example values (230M: 28/30 answered the example) | **minimal template** — terse framing, no concrete examples (280→97 chars) |
+| Silent truncation drops 53% of long notes (Ollama middle-out) | **position map in stats** — exactly what got billed, at which slot |
+| Loops/degeneration scale with context (512K loops end at 256K cap) | tiny context bills by design; entropy-gated kNN leg |
+
+**Harness**: ag_engine/evaluation/context_eval.py\ — plant facts at start/middle/end among
+distractors, measure per-position utilization with any generate_fn.
+**Head-to-head (windowed-reader mock, 15-line attention budget):** novium regime
+**utilization 1.0 @ 110 tokens** vs stuffed regime **0.33 @ 569 tokens** — the thesis in one number.
+Real-model runs queue behind the llama-cpp-python build (compiling from source, no cp313 wheel).
