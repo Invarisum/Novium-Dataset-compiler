@@ -369,7 +369,8 @@ class EngramCompiler:
 
     # ---------- main ----------
     def compile(self, chunks: list[Chunk], embeddings: list | None, out_dir: pathlib.Path,
-                write_embedding: bool = True, enrich_fn=None, enrich_max: int = 200) -> dict:
+                write_embedding: bool = True, enrich_fn=None, enrich_max: int = 200,
+                pack_format: str = "jsonl", pack_embed_mode: str = "fp16") -> dict:
         out_dir = pathlib.Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         if not chunks:
@@ -430,13 +431,27 @@ class EngramCompiler:
         self._associations(engrams)
         for e in engrams:
             e.setdefault("consolidated", 1)
-        # write pack
-        pack_path = out_dir / "engram_pack.jsonl"
-        tmp = pack_path.with_suffix(".tmp")
-        with open(tmp, "w", encoding="utf-8", newline="") as f:
-            for e in engrams:
-                f.write(json.dumps(e, ensure_ascii=False) + "\n")
-        tmp.replace(pack_path)
+        # write pack — jsonl (default) or binary .bpack (~2x smaller, 1M engrams/GB class)
+        if pack_format == "binary":
+            from .binary_pack import write_pack_with_embeddings, write_pack
+            any_emb = any(e.get("embedding") for e in engrams)
+            if any_emb and write_embedding:
+                pack_stats = write_pack_with_embeddings(engrams, out_dir / "engram_pack.bpack",
+                                                        embed_mode=pack_embed_mode)
+            else:
+                for e in engrams:
+                    e.pop("embedding", None)
+                pack_stats = write_pack(engrams, out_dir / "engram_pack.bpack")
+            pack_path = pathlib.Path(pack_stats["path"])
+            pack_bpe = pack_stats.get("bytes_per_engram")
+        else:
+            pack_path = out_dir / "engram_pack.jsonl"
+            tmp = pack_path.with_suffix(".tmp")
+            with open(tmp, "w", encoding="utf-8", newline="") as f:
+                for e in engrams:
+                    f.write(json.dumps(e, ensure_ascii=False) + "\n")
+            tmp.replace(pack_path)
+            pack_bpe = round(pack_path.stat().st_size / max(len(engrams), 1), 1)
         # write brain
         brain = self._brain(engrams, out_dir)
         brain_path = out_dir / "brain.json"
@@ -446,6 +461,8 @@ class EngramCompiler:
         stats = dict(brain["stats"])
         stats["pack"] = str(pack_path)
         stats["brain"] = str(brain_path)
+        stats["pack_format"] = pack_format
+        stats["pack_bytes_per_engram"] = pack_bpe
         if enrich_stats:
             stats["enrichment"] = enrich_stats
         logger.info(f"Engram pack -> {pack_path} ({stats['engrams']} engrams, "
@@ -453,6 +470,7 @@ class EngramCompiler:
         return stats
 
 
-def compile_engram(chunks: list[Chunk], embeddings: list | None, out_dir, consolidate: bool = True, assoc_k: int = 8, enrich_fn=None, enrich_max: int = 200) -> dict:
+def compile_engram(chunks: list[Chunk], embeddings: list | None, out_dir, consolidate: bool = True, assoc_k: int = 8, enrich_fn=None, enrich_max: int = 200, pack_format: str = "jsonl", pack_embed_mode: str = "fp16") -> dict:
     return EngramCompiler(consolidate=consolidate, assoc_k=assoc_k).compile(
-        chunks, embeddings, pathlib.Path(out_dir), enrich_fn=enrich_fn, enrich_max=enrich_max)
+        chunks, embeddings, pathlib.Path(out_dir), enrich_fn=enrich_fn, enrich_max=enrich_max,
+        pack_format=pack_format, pack_embed_mode=pack_embed_mode)

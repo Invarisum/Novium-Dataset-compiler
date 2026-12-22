@@ -22,6 +22,11 @@ def _registry():
     return None
 
 
+def _find_pack():
+    from rag_engine.engram.retriever import find_pack
+    return find_pack(OUT)
+
+
 def _print_hits(hits, header):
     print(header)
     for h in hits:
@@ -55,7 +60,7 @@ if __name__ == "__main__":
         _print_hits(reg.retrieve(name, q, k=5), f"[{name}] {q}")
         sys.exit(0)
     # legacy fallback: single artifact, use the direct retrievers
-    pack = OUT / "engram_pack.jsonl"
+    pack = _find_pack()
     ds = OUT / "rag_dataset.jsonl"
     if pack.exists():
         from rag_engine.engram.retriever import EngramRetriever

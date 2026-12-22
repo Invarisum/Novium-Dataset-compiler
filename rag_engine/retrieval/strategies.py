@@ -689,8 +689,9 @@ class RagRegistry:
                     parents[key] = r["text"]
             self.artifacts["parent_texts"] = dict(parents)
         # memory
-        pack = out / "engram_pack.jsonl"
-        if pack.exists():
+        from ..engram.retriever import find_pack
+        pack = find_pack(out)
+        if pack is not None:
             from ..engram.retriever import EngramRetriever
             self.artifacts["retriever"] = EngramRetriever(pack)
             engrams = self.artifacts["retriever"].engrams

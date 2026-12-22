@@ -14,6 +14,16 @@ logger = logging.getLogger("rag_engine")
 W_REL, W_IMP, W_REC, SPREAD = 0.60, 0.25, 0.15, 0.25
 
 
+def find_pack(out_dir):
+    """Locate the engram pack in a build dir (jsonl or binary .bpack)."""
+    out_dir = pathlib.Path(out_dir)
+    for name in ("engram_pack.jsonl", "engram_pack.bpack"):
+        p = out_dir / name
+        if p.exists():
+            return p
+    return None
+
+
 def _parse_iso(s: str | None) -> float | None:
     if not s:
         return None
@@ -30,7 +40,16 @@ class EngramRetriever:
         if isinstance(pack, (str, pathlib.Path)):
             path = pathlib.Path(pack)
             self.path = path
-            pack = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+            magic = b""
+            if path.exists():
+                with open(path, "rb") as f:
+                    magic = f.read(4)
+            if magic == b"NBPK":  # binary engram pack (.bpack)
+                from .binary_pack import BinaryPack
+                with BinaryPack(path) as bp:
+                    pack = list(bp.iter_engrams())  # materialize; BM25 needs all texts anyway
+            else:
+                pack = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
         else:
             self.path = None
         self.engrams: list[dict] = list(pack)

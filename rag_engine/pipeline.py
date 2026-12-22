@@ -282,7 +282,12 @@ class RAGPipeline:
             if not formats_changed:
                 # check default outputs exist
                 for fmt in cur_formats:
-                    name_map={"jsonl":"rag_dataset.jsonl","json":"rag_dataset.json","csv":"rag_dataset.csv","md":"rag_dataset.md","parquet":"rag_dataset.parquet","sqlite":"rag_dataset.db","engram":"engram_pack.jsonl","faiss":"rag_dataset.faiss"}
+                    name_map={"jsonl":"rag_dataset.jsonl","json":"rag_dataset.json","csv":"rag_dataset.csv","md":"rag_dataset.md","parquet":"rag_dataset.parquet","sqlite":"rag_dataset.db","faiss":"rag_dataset.faiss"}
+                    if fmt == "engram":
+                        from .engram.retriever import find_pack
+                        if find_pack(out_dir) is None:
+                            formats_changed=True; break
+                        continue
                     if fmt in name_map and not (out_dir/name_map[fmt]).exists():
                         formats_changed=True; break
             if not files_to_load and not self.config.url_list and not formats_changed and (out_dir/"manifest.json").exists():
@@ -369,7 +374,9 @@ class RAGPipeline:
             from .engram.compiler import compile_engram
             engram_stats = compile_engram(all_chunks, embeddings, out_dir,
                                           consolidate=self.config.engram_consolidate,
-                                          assoc_k=self.config.engram_assoc_k)
+                                          assoc_k=self.config.engram_assoc_k,
+                                          pack_format=self.config.pack_format,
+                                          pack_embed_mode=self.config.pack_embed_mode)
 
         # manifest + stats
         by_type={}

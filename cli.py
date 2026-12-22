@@ -30,6 +30,8 @@ def main():
     ap.add_argument("--embedding", choices=["tfidf","bge","minilm","sentence-transformers","openai","none"], default="tfidf")
     ap.add_argument("--no-ocr", action="store_true")
     ap.add_argument("--no-consolidate", action="store_true", help="Engram: skip consolidation (keep one engram per chunk)")
+    ap.add_argument("--pack-format", choices=["jsonl", "binary"], default="jsonl", help="Engram pack storage: binary .bpack is ~2x smaller (1M engrams/GB class)")
+    ap.add_argument("--pack-embed-mode", choices=["fp16", "int8", "none"], default="fp16", help="Binary pack embedding storage (none = kNN store owns vectors)")
     ap.add_argument("--transcribe", action="store_true")
     ap.add_argument("--config", type=str, help="JSON/YAML config file")
     ap.add_argument("--incremental", action="store_true")
@@ -82,6 +84,8 @@ def main():
         enable_ocr=not args.no_ocr,
         enable_video_transcription=args.transcribe,
         engram_consolidate=not args.no_consolidate,
+        pack_format=args.pack_format,
+        pack_embed_mode=args.pack_embed_mode,
         incremental=args.incremental or cfg_dict.get("incremental", True),
         deduplicate=not args.no_dedup,
         log_level=args.log,

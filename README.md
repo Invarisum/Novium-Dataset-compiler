@@ -3,7 +3,7 @@
 **Project goal:** make an AI model know more — **without spending much system resource**. What started as a RAG dataset compiler is now the full knowledge layer:
 
 - **All kinds of RAG** (`rag_engine/retrieval/strategies.py`) — 14 strategies over one registry: bm25, naive_vector, hybrid (BM25+vector+RRF), rag_fusion, hyde, decompose, parent_child, compression, graph_rag, hipporag (Personalized PageRank), ensemble, adaptive (signal router) — plus **engram** (memory recall) and **engram_rag** (memory+corpus fusion)
-- **Engram memory** (`rag_engine/engram/`) — typed traces (semantic/episodic/procedural) with importance, strength, associations, RL decay/reinforcement scheduler
+- **Engram memory** (`rag_engine/engram/`) — typed traces (semantic/episodic/procedural) with importance, strength, associations, RL decay/reinforcement scheduler; **binary `.bpack` storage: ~1M engrams per GB** (`--pack-format binary`)
 - **GGUF substrate** (P-GGUF) — `.nengram` shards, cortex control vectors (`--control-vector` native), kNN-LM decode blending, skill packs, soft prompts — SSD-first, RAM/VRAM optional
 - **Resource proof** — `python -m rag_engine.retrieval.strategies output --bench` measures latency / peak RAM / context-token bill per strategy: engram recall runs at **0.23 ms, 0.002 MB, 46 context tokens** (tiny mode)
 

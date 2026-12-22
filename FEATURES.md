@@ -111,6 +111,15 @@ All loaders inherit `rag_engine/loaders/base.py:12` `BaseLoader` + `LoaderRegist
 - **Cycle** `cycle()` — decay → reinforce → prune → atomic save + `engram_schedule_report.json`; CLI: `python -m rag_engine.engram.scheduler output [--decay-days 30] [--no-prune] [--restore]`
 - `run_cycle()` one-liner; wired into drop_app "⏳ Decay cycle" button; LSM-style lifecycle: reinforced engrams = hot tier, compaction into immutable SSD shards
 
+## 7l. Binary engram pack — `.bpack` custom format (large-scale)
+`rag_engine/engram/binary_pack.py:1` — the ~1M-engrams-per-GB storage format:
+- **Layout**: 96 B header (magic `NBPK`, version, flags, fingerprint dims, 8× section offset/len) + 56 B fixed-stride records + text blob + JSON-lines meta blob (optional gzip) + embeddings section — all mmap-able
+- **Embed modes**: `fp16` (2 B/dim), `int8` (1 B/dim + per-row fp16 scale, cos≈1.0), `none` (kNN store owns vectors)
+- **Measured**: 1,220 B/engram fp16 (2.12× smaller than jsonl), 838 B int8, 452 B no-emb; **50k streaming write = 56.3 MB → 1 GB holds ~953k engrams**; meta gzip 3.2×
+- **Streaming writer** — converts multi-GB jsonl without holding it in RAM (only the 56 B/engram record array buffers); `convert_jsonl_to_binary` / `convert_binary_to_jsonl`
+- **Reader** `BinaryPack` — lazy text/meta decode, zero-copy embedding views, context manager; non-16-hex ids round-trip via meta JSON
+- **Wiring**: `EngramRetriever` auto-detects `NBPK` magic; `find_pack()` discovers jsonl-or-bpack (registry/search/UIs); `compile_engram(pack_format="binary", pack_embed_mode=...)`; CLI `--pack-format binary --pack-embed-mode int8|fp16|none`
+
 ## 7k. All Kinds of RAG — strategy registry (v5)
 `rag_engine/retrieval/strategies.py:1` `RagRegistry` — every RAG variant + engram as one selectable strategy:
 - **Corpus**: `bm25`, `naive_vector` (TF-IDF cosine), `hybrid` (RRF, auto TF-IDF vector leg), `rag_fusion` (query variants → RRF; optional llm_fn), `hyde` (hypothetical answer, deterministic pseudo-doc fallback), `decompose` (multi-part split → RRF), `parent_child` (small-to-big), `compression` (sentence extraction — smallest context bill), `graph_rag` (brain.json concept expansion), `hipporag` (Personalized PageRank `_personalized_pagerank` over the entity/keyword-engram tripartite `MemoryGraph`), `ensemble` (weighted normalized legs)

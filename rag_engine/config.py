@@ -23,6 +23,8 @@ class PipelineConfig:
     engram_consolidate: bool = True  # merge near-duplicate traces into stronger engrams
     engram_assoc_k: int = 8          # max associations per engram
     engram_decay_days: float = 30.0  # recency half-life used by the retriever
+    pack_format: str = "jsonl"       # jsonl | binary (.bpack, ~2x smaller, 1M engrams/GB class)
+    pack_embed_mode: str = "fp16"    # fp16 | int8 | none (binary only; none -> kNN store owns vectors)
 
     # io
     input_paths: list[Path] = field(default_factory=list)
@@ -58,6 +60,8 @@ class PipelineConfig:
         assert self.chunk_mode in ("recursive","token","semantic"), "bad chunk_mode"
         assert self.embedding_model in ("tfidf","bge","minilm","sentence-transformers","openai","none"), "bad embedding_model"
         assert self.max_file_mb > 0
+        assert self.pack_format in ("jsonl", "binary"), "bad pack_format"
+        assert self.pack_embed_mode in ("fp16", "int8", "none"), "bad pack_embed_mode"
         valid_formats={"jsonl","json","csv","md","markdown","parquet","hf","chroma","bm25","sqlite","engram","faiss"}
         for f in self.output_formats:
             assert f in valid_formats, f"bad output format {f}, valid: {valid_formats}"

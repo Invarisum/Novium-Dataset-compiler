@@ -53,6 +53,12 @@
 - [ ] **CSV** option `full_embeddings=False` flag to avoid large sidecar `exporter.py:38`
 - [ ] **Docs** API docstrings + generated `docs/` via pdoc
 
+## DONE (v5.1 — binary engram pack `.bpack`, 2026-12-22)
+- [x] **Custom binary format** `rag_engine/engram/binary_pack.py:1` — 56 B fixed-stride records + text/meta/embedding sections, mmap reader, streaming writer, fp16/int8/none embed modes, meta gzip, non-standard-id fallback
+- [x] **Measured**: fp16 1,220 B/engram (2.12× < jsonl), int8 838 B (cos=1.0), no-emb 452 B; **50k streaming write → 1 GB holds ~953k engrams**; retriever/registry/search/UIs all pack-aware (`find_pack`)
+- [x] **CLI**: `--pack-format binary --pack-embed-mode int8|fp16|none`; verified end-to-end (build → .bpack → recall)
+- [x] **Tests** `tests/test_binary_pack.py` (8) — suite **82 passed, 1 skipped**
+
 ## DONE (v5.0 — all kinds of RAG + resource bench, 2026-12-22)
 - [x] **Strategy registry** `rag_engine/retrieval/strategies.py:1` — 14 strategies: bm25, naive_vector, hybrid, rag_fusion (query variants + RRF), hyde (LLM optional, deterministic fallback), decompose (multi-hop), parent_child (small-to-big), compression (sentence-level, smallest context bill), graph_rag (brain.json edges), **hipporag** (Personalized PageRank over entity/keyword-engram graph), ensemble (weighted legs), **engram** (memory recall), **engram_rag** (memory+corpus RRF), adaptive (signal router)
 - [x] **MemoryGraph** — entity/keyword/engram tripartite graph from brain.json + pack; PPR, expansion, concept matching with node-term fallback (works even when brain has no repeated concepts)
