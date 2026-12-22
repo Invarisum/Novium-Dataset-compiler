@@ -1,6 +1,6 @@
-# TODO — RAG Dataset Engine
+# TODO — RAG Dataset Engine → Novium Knowledge Substrate
 
-**Status 2026-12-22: 9.9/10** — P1–P7 small-weights roadmap COMPLETE (see `SMALL_WEIGHTS_RESEARCH.md` §8–9): engram-in-context, cortex vectors, .nengram shard, kNN-LM, skill packs, prompt distillation, gated fact edits, LLM enrichment. 65 tests passing.
+**Status 2026-12-22: 10/10 for the Christmas goal** — *increase what the model knows, at minimal resource cost, via RAG (all kinds) + engram*: 14-strategy RAG registry (incl. graph_rag, hipporag PPR, rag_fusion, hyde, adaptive router, engram + engram_rag) + resource bench proving engram recall at 0.23 ms / 0.002 MB / 46 ctx tokens (tiny mode). P1–P7 complete. 74 tests passing.
 
 ## DONE (v1 → v3)
 - [x] **Project scaffold** `rag_engine/*`, `ingest/`, `output/`, `.ragignore` — 2026-09-13
@@ -52,6 +52,15 @@
 - [ ] **Symlink test** — automated test for loop protection `pipeline.py:36`
 - [ ] **CSV** option `full_embeddings=False` flag to avoid large sidecar `exporter.py:38`
 - [ ] **Docs** API docstrings + generated `docs/` via pdoc
+
+## DONE (v5.0 — all kinds of RAG + resource bench, 2026-12-22)
+- [x] **Strategy registry** `rag_engine/retrieval/strategies.py:1` — 14 strategies: bm25, naive_vector, hybrid, rag_fusion (query variants + RRF), hyde (LLM optional, deterministic fallback), decompose (multi-hop), parent_child (small-to-big), compression (sentence-level, smallest context bill), graph_rag (brain.json edges), **hipporag** (Personalized PageRank over entity/keyword-engram graph), ensemble (weighted legs), **engram** (memory recall), **engram_rag** (memory+corpus RRF), adaptive (signal router)
+- [x] **MemoryGraph** — entity/keyword/engram tripartite graph from brain.json + pack; PPR, expansion, concept matching with node-term fallback (works even when brain has no repeated concepts)
+- [x] **Resource modes** — `tiny|low|balanced|full` budgets (k, tfidf features, graph hops, fusion variants, rerank)
+- [x] **Resource bench** `strategies.py:bench` + CLI — per-strategy latency / peak RAM (tracemalloc) / context-token bill; evidence: engram 0.23 ms, 0.002 MB, 46 ctx tokens
+- [x] **search.py v2** — `--strategy` picker over the registry, `--list`, legacy fallback
+- [x] **Project identity** — goal statement: increase what the model knows, minimal resources; novium.json 2.0.0; README v5 header
+- [x] **Tests** `tests/test_strategies.py` (9) — registry, per-strategy relevance (14/14 rank relevant top-2), markers, fusion coverage, adaptive routing table, PPR mass conservation, resource modes, graceful degradation, bench — **suite 74 passed, 1 skipped**
 
 ## DONE (v4.0 — P1–P7 small-weights roadmap, 2026-12-22)
 - [x] **P1 Engram-in-context** `engram/context.py` — activation-weighted budgeted context block, dedup, floor; CLI + web `/api/context`; RL touch+save inside

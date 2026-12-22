@@ -1,6 +1,13 @@
-# Universal RAG Dataset Engine v4 — C++ Accelerated + RAG **or Engram** + Small-Weights Substrate
+# Novium Knowledge Substrate v5 — *increase what the model knows, at minimal resource cost*
 
-Turn **notes, videos, links, books, PDFs, PPTX, DOCX, XLSX, photos, code** into a RAG dataset **or an agent memory (engram pack + brain)** — and attach that memory to a GGUF model at runtime without post-training: **cortex control vectors** (llama.cpp-native), **.nengram shards** (SSD-first), **kNN-LM decode blending**, **skill packs** (LoRA→GGUF), **distilled soft prompts**. Full plan: `SMALL_WEIGHTS_RESEARCH.md` §8–9.
+**Project goal:** make an AI model know more — **without spending much system resource**. What started as a RAG dataset compiler is now the full knowledge layer:
+
+- **All kinds of RAG** (`rag_engine/retrieval/strategies.py`) — 14 strategies over one registry: bm25, naive_vector, hybrid (BM25+vector+RRF), rag_fusion, hyde, decompose, parent_child, compression, graph_rag, hipporag (Personalized PageRank), ensemble, adaptive (signal router) — plus **engram** (memory recall) and **engram_rag** (memory+corpus fusion)
+- **Engram memory** (`rag_engine/engram/`) — typed traces (semantic/episodic/procedural) with importance, strength, associations, RL decay/reinforcement scheduler
+- **GGUF substrate** (P-GGUF) — `.nengram` shards, cortex control vectors (`--control-vector` native), kNN-LM decode blending, skill packs, soft prompts — SSD-first, RAM/VRAM optional
+- **Resource proof** — `python -m rag_engine.retrieval.strategies output --bench` measures latency / peak RAM / context-token bill per strategy: engram recall runs at **0.23 ms, 0.002 MB, 46 context tokens** (tiny mode)
+
+Turn **notes, videos, links, books, PDFs, PPTX, DOCX, XLSX, photos, code** into any of the above.
 
 **Rating: 9.3/10** — see `ERRORS_AND_BUGS.md` for fixes & `TODO.md` for remaining to reach 10.
 
@@ -62,6 +69,9 @@ python tests/test_engram.py && python tests/test_hybrid.py  # engram + retrieval
 python tests/test_scheduler.py && python tests/test_context.py  # scheduler + context PASS
 python tests/test_steering.py && python tests/test_shard.py && python tests/test_knnlm.py  # substrate PASS
 python tests/test_training.py && python tests/test_distill.py && python tests/test_edit_facts.py  # training PASS
+python tests/test_strategies.py  # all kinds of RAG + engram PASS
+python -m rag_engine.retrieval.strategies output --bench  # resource bench: latency/RAM/context per strategy
+python search.py --strategy hipporag "quantum qubits"     # pick any RAG strategy
 python cli.py -i skeleton/01_drop_here -o output --format csv --log INFO
 python search.py  # engram recall or hybrid search over the built dataset
 ```

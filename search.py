@@ -1,82 +1,77 @@
-"""Search over built outputs — engram recall or hybrid (BM25+vector+RRF) search.
+"""Search over built outputs — all kinds of RAG + engram via the strategy registry.
 
-Priority: output/engram_pack.jsonl (EngramRetriever) -> output/rag_dataset.jsonl
-(HybridSearcher). If the dataset carries embeddings and manifest says a neural
-embedder was used, queries are embedded for the vector leg (lazy import).
+Usage:
+  python search.py "query"                       # adaptive routing (default)
+  python search.py --strategy hipporag "query"   # pick a strategy
+  python search.py --list                        # show available strategies
+Falls back to legacy behavior (engram recall / hybrid) when only one artifact exists.
 """
 import json, pathlib, sys
 
 OUT = pathlib.Path("output")
 
 
-def _query_embed_fn():
-    """Build a query embedder from manifest config if a neural model was used."""
+def _registry():
     try:
-        m = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
-        model = (m.get("config") or {}).get("embedding_model", "tfidf")
+        from rag_engine.retrieval.strategies import RagRegistry
+        reg = RagRegistry(OUT, resource_mode="low")
+        if len(reg.available()) > 1:
+            return reg
     except Exception:
-        return None
-    if model in ("bge", "minilm", "sentence-transformers"):
-        try:
-            from rag_engine.embeddings.embedder import Embedder
-            emb = Embedder(model=model, cache=False)
-            if emb._st_model is not None:
-                return emb.embed_query
-        except Exception:
-            return None
+        pass
     return None
 
 
-def _load_retriever():
-    pack = OUT / "engram_pack.jsonl"
-    if pack.exists():
-        from rag_engine.engram.retriever import EngramRetriever
-        try:
-            m = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
-            decay = float(m.get("engram_decay_days", 30.0))
-        except Exception:
-            decay = 30.0
-        r = EngramRetriever(pack, decay_days=decay)
-        return ("engram", r)
-    ds = OUT / "rag_dataset.jsonl"
-    if ds.exists():
-        from rag_engine.retrieval.hybrid import HybridSearcher
-        return ("hybrid", HybridSearcher.from_jsonl(ds, query_embed_fn=_query_embed_fn()))
-    return (None, None)
-
-
-def _print_hits(mode, hits):
+def _print_hits(hits, header):
+    print(header)
     for h in hits:
-        if mode == "engram":
-            e = h["engram"]
-            print(f"\n[{h['activation']:.3f}] {e['type']} imp={e['importance']:.2f} :: {e['sources'][0]['title'] if e['sources'] else '?'}")
-            if e.get("keywords"):
-                print("  kw:", ", ".join(e["keywords"][:6]))
-            txt = e["text"]
-        else:
-            print(f"\n[{h['score']:.3f}] {h.get('title','?')} ({h.get('doc_type','?')}) :: {h.get('source','?')}  (bm25={h['bm25']}, vec={h['vector_sim']})")
-            txt = h["text"]
-        print("  " + txt[:500].replace("\n", "\n  "))
+        src = h.get("title", "?")
+        extra = ""
+        if h.get("routed_to"):
+            extra = f" → {h['routed_to']}"
+        if h.get("engram_type"):
+            extra = f" [{h['engram_type']} imp={h.get('importance', 0):.2f}]"
+        print(f"\n[{h.get('score', 0):.4f}] {src} ({h.get('doc_type', '?')}){extra}")
+        print("  " + h.get("text", "")[:500].replace("\n", "\n  "))
 
 
 if __name__ == "__main__":
-    mode, r = _load_retriever()
-    if r is None:
-        sys.exit("No output found — run cli.py first (e.g. python cli.py -i ingest --formats engram)")
-    print(f"[{mode}] retriever ready — {r.stats()['engrams']} engrams" if mode == "engram" else f"[hybrid] searcher ready — {r.stats() if hasattr(r,'stats') else len(r.records)} records")
     args = sys.argv[1:]
-    if args:
+    strategy = None
+    if args and args[0] == "--strategy":
+        strategy = args[1]
+        args = args[2:]
+    reg = _registry()
+    if reg is not None:
+        if args and args[0] == "--list":
+            print("available strategies:", ", ".join(reg.available()))
+            sys.exit(0)
+        if not args:
+            sys.exit("usage: python search.py [--strategy name] \"query\"  |  python search.py --list")
+        name = strategy or "adaptive"
+        if name not in reg.available():
+            sys.exit(f"strategy '{name}' unavailable; have: {', '.join(reg.available())}")
         q = " ".join(args)
-        hits = r.recall(q, k=5) if mode == "engram" else r.search(q, k=5)
-        if mode == "engram":
-            r.save()  # persist touch + reward signal for the scheduler's RL cycle
-        _print_hits(mode, hits)
+        _print_hits(reg.retrieve(name, q, k=5), f"[{name}] {q}")
         sys.exit(0)
-    while True:
-        q = input("\nQuery (or 'exit'): ").strip()
-        if q.lower() in ("exit", "quit", ""):
-            break
-        hits = r.recall(q, k=5) if mode == "engram" else r.search(q, k=5)
-        if mode == "engram":
-            r.save()
-        _print_hits(mode, hits)
+    # legacy fallback: single artifact, use the direct retrievers
+    pack = OUT / "engram_pack.jsonl"
+    ds = OUT / "rag_dataset.jsonl"
+    if pack.exists():
+        from rag_engine.engram.retriever import EngramRetriever
+        r = EngramRetriever(pack)
+        mode = "engram"
+    elif ds.exists():
+        from rag_engine.retrieval.hybrid import HybridSearcher
+        r = HybridSearcher.from_jsonl(ds)
+        mode = "hybrid"
+    else:
+        sys.exit("No output found — run cli.py first (e.g. python cli.py -i ingest --formats engram)")
+    if not args:
+        sys.exit(f"[{mode}] retriever ready — pass a query, e.g. python search.py \"how does X work\"")
+    q = " ".join(args)
+    hits = r.recall(q, k=5) if mode == "engram" else r.search(q, k=5)
+    for h in hits:
+        e = h.get("engram", h)
+        print(f"\n[{h.get('activation', h.get('score', 0)):.3f}] {(e.get('sources') or [{}])[0].get('title', '?')}")
+        print("  " + (e.get("text", h.get("text", "")))[:500].replace("\n", "\n  "))

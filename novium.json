@@ -1,9 +1,9 @@
 {
   "name": "novium_rag_compiler",
-  "version": "1.0.0",
-  "edition": "2024",
+  "version": "2.0.0",
+  "edition": "2026",
   "kind": "dataset",
-  "description": "Novium RAG dataset compiler \u2014 ingest, chunk, embed, and export vector datasets",
+  "description": "Novium knowledge substrate \u2014 increase what an AI model knows at minimal system-resource cost: RAG datasets (all strategies) + engram memory packs, pluggable into GGUF runtimes",
   "license": "MIT",
   "authors": [
     "Novium Team"

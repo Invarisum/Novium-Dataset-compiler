@@ -111,6 +111,16 @@ All loaders inherit `rag_engine/loaders/base.py:12` `BaseLoader` + `LoaderRegist
 - **Cycle** `cycle()` — decay → reinforce → prune → atomic save + `engram_schedule_report.json`; CLI: `python -m rag_engine.engram.scheduler output [--decay-days 30] [--no-prune] [--restore]`
 - `run_cycle()` one-liner; wired into drop_app "⏳ Decay cycle" button; LSM-style lifecycle: reinforced engrams = hot tier, compaction into immutable SSD shards
 
+## 7k. All Kinds of RAG — strategy registry (v5)
+`rag_engine/retrieval/strategies.py:1` `RagRegistry` — every RAG variant + engram as one selectable strategy:
+- **Corpus**: `bm25`, `naive_vector` (TF-IDF cosine), `hybrid` (RRF, auto TF-IDF vector leg), `rag_fusion` (query variants → RRF; optional llm_fn), `hyde` (hypothetical answer, deterministic pseudo-doc fallback), `decompose` (multi-part split → RRF), `parent_child` (small-to-big), `compression` (sentence extraction — smallest context bill), `graph_rag` (brain.json concept expansion), `hipporag` (Personalized PageRank `_personalized_pagerank` over the entity/keyword-engram tripartite `MemoryGraph`), `ensemble` (weighted normalized legs)
+- **Memory**: `engram` (recall), `engram_rag` (memory+corpus RRF)
+- **Router**: `adaptive` — signal-based cheapest-strategy picker (procedural→memory, multi-part→decompose, factoid→compression, default hybrid)
+- **Resource modes** `tiny|low|balanced|full` (k, TF-IDF features, graph hops, fusion variants, rerank) + `ResourceProfile` per strategy (ram class, extra index, LLM calls)
+- **Bench** `bench()` — latency / peak RAM (tracemalloc) / context-token bill per strategy; CLI `python -m rag_engine.retrieval.strategies output --bench`; evidence: engram 0.23 ms / 0.002 MB / 46 ctx tokens
+- Graceful degradation: strategies activate only when their artifacts exist (`available()`); `search.py --strategy <name>` picker
+- `MemoryGraph` node-term fallback: navigable even when brain.json has no repeated concepts
+
 ## 8. Pipeline Orchestration
 `rag_engine/pipeline.py:23` `RAGPipeline` — `discover → load_documents (ThreadPool 4)` + `load_urls` → `chunk` → `embed` → `export` → manifest `pipeline.py:316` (`files_discovered/documents/chunks/by_type/avg_chunk_chars/est_tokens`) + incremental state `.rag_state.json` (files+output_formats) `pipeline.py:338`, supports `dry_run` `config.py:46` and `output_file` exact path `pipeline.py:288`.
 
