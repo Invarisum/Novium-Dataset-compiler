@@ -85,3 +85,7 @@ logs/
 *.pem
 secrets.toml
 config.local.json
+
+# local model weights (test artifacts)
+*.gguf
+

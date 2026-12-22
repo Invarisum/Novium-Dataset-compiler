@@ -207,7 +207,8 @@ th{{background:#1a1d24;text-align:left}} .badge{{background:#1f2430;border-radiu
             self.wfile.write(html.encode())
         elif self.path.startswith("/api/context"):
             q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q",[""])[0]
-            pack=OUT/"engram_pack.jsonl"
+            from rag_engine.engram.retriever import find_pack
+            pack=find_pack(OUT)
             if not pack.exists() or not q:
                 self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
                 self.wfile.write(json.dumps({"context":"","stats":{"error":"no engram pack or empty query"}}).encode()); return
@@ -221,7 +222,8 @@ th{{background:#1a1d24;text-align:left}} .badge{{background:#1f2430;border-radiu
                 self.wfile.write(json.dumps({"error":str(ex)}).encode())
         elif self.path.startswith("/api/recall"):
             q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q",[""])[0]
-            pack=OUT/"engram_pack.jsonl"
+            from rag_engine.engram.retriever import find_pack
+            pack=find_pack(OUT)
             hits=[]
             if pack.exists() and q:
                 try:

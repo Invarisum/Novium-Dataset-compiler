@@ -238,7 +238,8 @@ class DropApp:
         except: messagebox.showinfo("Output", p)
 
     def search_window(self):
-        pack=OUT/"engram_pack.jsonl"; jp=OUT/"rag_dataset.jsonl"
+        from rag_engine.engram.retriever import find_pack
+        pack=find_pack(OUT); jp=OUT/"rag_dataset.jsonl"
         if pack.exists(): mode="engram"
         elif jp.exists(): mode="hybrid"
         else:
@@ -323,7 +324,8 @@ class DropApp:
             txt.insert("end", f"failed to read brain.json: {e}")
 
     def decay_cycle(self):
-        pack=OUT/"engram_pack.jsonl"
+        from rag_engine.engram.retriever import find_pack
+        pack=find_pack(OUT)
         if not pack.exists():
             messagebox.showwarning("No engram pack", "Build with Output = engram first"); return
         self.status.config(text="Decay + reinforcement cycle…")
@@ -381,8 +383,9 @@ class DropApp:
                         _,_,manifest=res
                         out_file = pathlib.Path(self.output_file_var.get()) if self.output_file_var.get() else None
                         if self.fmt_var.get() == "engram" or (out_file is None and manifest.get("engrams")):
-                            pack_p = (out_file.parent if out_file else OUT) / "engram_pack.jsonl"
-                            brain_p = pack_p.parent / "brain.json"
+                            from rag_engine.engram.retriever import find_pack
+                            pack_p = find_pack(out_file.parent if out_file else OUT)
+                            brain_p = pack_p.parent / "brain.json" if pack_p else None
                             self.status.config(text=f"Done: {manifest.get('engrams','?')} engrams → {pack_p.name} + brain.json")
                             self._preview_engram(pack_p, brain_p, manifest)
                             messagebox.showinfo("Engram built", f"{manifest.get('engrams','?')} engrams\n\n{pack_p}\n{brain_p}")
