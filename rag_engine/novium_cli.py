@@ -319,6 +319,73 @@ def cmd_eval(args):
     return 0
 
 
+def cmd_compare(args):
+    """Official comparison battery: generalization, reasoning, efficiency."""
+    from .evaluation.comparison_tests import (ComparisonSuite, write_report,
+                                              build_generalization_questions,
+                                              build_reasoning_questions,
+                                              grade_lexical)
+    from .engram.retriever import find_pack, EngramRetriever
+    import pathlib
+
+    gen = make_generate_fn(args.model, args.ollama_url)
+    out = pathlib.Path(args.out)
+    pack = find_pack(out)
+    if pack is None:
+        print(f"no engram pack found in {out} — build one first with `novium-ks build-pack`")
+        return 1
+    r = EngramRetriever(pack)
+
+    # --- base QA from the pack (generalization source) ---
+    from .training.qa import engram_to_qa
+    base_qas = []
+    for e in r.engrams:
+        for row in engram_to_qa(e, max_per_engram=2):
+            if row["meta"]["kind"] == "fact":
+                base_qas.append({"question": row["question"], "reference": row["answer"]})
+                if len(base_qas) >= args.n:
+                    break
+        if len(base_qas) >= args.n:
+            break
+
+    # --- pack contexts keyed by question (retrieval) ---
+    from .retrieval.strategies import RagRegistry
+    registry = RagRegistry(out, resource_mode="tiny")
+    pack_ctx = {}
+    for qa in base_qas:
+        try:
+            hits = registry.get(args.strategy).retrieve(qa["question"], k=args.k)
+        except Exception:
+            hits = []
+        parts = [f"- {h.get('text', '')[:400]}" for h in hits]
+        pack_ctx[qa["question"]] = ("Notes:\n" + "\n".join(parts)) if parts else ""
+
+    # --- reasoning pairs (multi-hop) ---
+    reasoning = [
+        {"fact_a": "RAG is retrieval augmented generation.",
+         "fact_b": "The Novium physics engine simulates qubits.",
+         "composed_question": "Does the Novium physics engine use retrieval-augmented generation to simulate qubits?",
+         "reference": "Novium physics engine simulates qubits and RAG is retrieval augmented generation."},
+    ]
+
+    suite = ComparisonSuite(gen)
+    report = suite.run(
+        base_qas=base_qas,
+        fact_pairs=reasoning,
+        pack_contexts=pack_ctx,
+        queries_for_efficiency=[qa["question"] for qa in base_qas[:8]],
+        bpack_path=pack if pack.suffix == ".bpack" else out / "engram_pack.bpack",
+        jsonl_path=out / "engram_pack.jsonl",
+        retriever_bare=lambda q, k: [],
+        retriever_substrate=lambda q, k: r.recall(q, k=k) if hasattr(r, "recall") else [],
+        k=args.k,
+    )
+    print(json.dumps({k: v for k, v in report.items() if k != "rows"}, indent=2, default=str))
+    path = write_report(report, args.report)
+    print(f"\nreport -> {path}")
+    return 0
+
+
 def cmd_build_agent(args):
     from .agent_bridge.compile_agent import compile_agent_memory
     stats = compile_agent_memory(args.agent_root, args.out, pack_format=args.pack_format)
@@ -413,6 +480,16 @@ def main(argv=None):
     p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     p.add_argument("--report", default="output/knowledge_eval_report.json")
     p.set_defaults(fn=cmd_eval)
+
+    p = sub.add_parser("compare", help="official comparison battery: generalization, reasoning, efficiency")
+    p.add_argument("--model", required=True, help="GGUF path or ollama:<name>")
+    p.add_argument("-o", "--out", default="output", help="dir containing the engram pack")
+    p.add_argument("--strategy", default="compression", help="retrieval strategy")
+    p.add_argument("--n", type=int, default=30, help="base QA questions from pack")
+    p.add_argument("--k", type=int, default=3, help="retrieval hits per question")
+    p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    p.add_argument("--report", default="output/comparison_report.json")
+    p.set_defaults(fn=cmd_compare)
 
     p = sub.add_parser("build-agent", help="compile an operator-skill project's memory into its substrate")
     p.add_argument("agent_root"); p.add_argument("-o", "--out", default=None)
