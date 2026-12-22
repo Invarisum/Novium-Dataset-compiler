@@ -315,9 +315,11 @@ class RAGPipeline:
 
         # quality: flag tiny/empty (keep code/tables even if small)
         before=len(all_chunks)
+        # engram packs want short traces too (a one-line learning IS a memory)
+        min_len = 20 if "engram" in self.config.output_formats else self.config.min_chunk_chars
         def keep(c):
             t=c.text.strip()
-            if len(t) >= self.config.min_chunk_chars: return True
+            if len(t) >= min_len: return True
             if c.doc_type in ("code","xlsx","docx","pptx","book","photo"): return len(t) >= 20
             if "```" in t or "|" in t: return len(t) >= 20
             return False

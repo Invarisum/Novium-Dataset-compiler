@@ -24,9 +24,15 @@ def make_generate_fn(model: str, ollama_url: str = "http://127.0.0.1:11434"):
     """model -> generate(prompt)->str. ollama:<name> | path.gguf | <ollama name>."""
     if model.startswith("ollama:"):
         return _ollama_fn(model.split(":", 1)[1], ollama_url)
-    if model.lower().endswith(".gguf") and pathlib.Path(model).exists():
-        from .evaluation.knowledge_eval import LlamaCppBackend
-        return LlamaCppBackend(model).generate
+    p = pathlib.Path(model)
+    if p.suffix.lower() == ".gguf":
+        if not p.exists():
+            raise FileNotFoundError(f"gguf not found: {model}")
+        try:
+            from .evaluation.knowledge_eval import LlamaCppBackend
+            return LlamaCppBackend(model).generate
+        except ImportError as e:
+            raise RuntimeError(_model_missing_hint(model, e))
     return _ollama_fn(model, ollama_url)
 
 
@@ -34,11 +40,17 @@ def _ollama_fn(name: str, ollama_url: str):
     import requests
 
     def generate(prompt: str, max_tokens: int = 200) -> str:
-        r = requests.post(f"{ollama_url}/api/generate",
-                          json={"model": name, "prompt": prompt, "stream": False,
-                                "options": {"temperature": 0.1, "num_predict": max_tokens}},
-                          timeout=300)
-        r.raise_for_status()
+        try:
+            r = requests.post(f"{ollama_url}/api/generate",
+                              json={"model": name, "prompt": prompt, "stream": False,
+                                    "options": {"temperature": 0.1, "num_predict": max_tokens}},
+                              timeout=300)
+            r.raise_for_status()
+        except requests.exceptions.HTTPError as e:
+            hint = _model_missing_hint(name, e)
+            raise RuntimeError(f"ollama: {e} — {hint}") from e
+        except requests.exceptions.ConnectionError as e:
+            raise RuntimeError("ollama not reachable — start it (ollama serve) or pass a .gguf path") from e
         return r.json().get("response", "").strip()
     return generate
 
@@ -49,6 +61,63 @@ def ollama_ok(url: str = "http://127.0.0.1:11434") -> bool:
         return requests.get(f"{url}/api/tags", timeout=2).status_code == 200
     except Exception:
         return False
+
+
+def ollama_models(url: str = "http://127.0.0.1:11434") -> list[str]:
+    try:
+        import requests
+        r = requests.get(f"{url}/api/tags", timeout=3)
+        return [m.get("name", "") for m in r.json().get("models", []) if m.get("name")]
+    except Exception:
+        return []
+
+
+def pick_auto_model(ollama_url: str = "http://127.0.0.1:11434") -> str | None:
+    """Plug-and-play model pick: prefer a small instruct model if present, else first."""
+    models = ollama_models(ollama_url)
+    if not models:
+        return None
+    prefer = ("0.6b", "1.7b", "0.5b", "2b", "3b", "4b", "1b", "8b", "9b", "12b")
+    for p in prefer:
+        for m in models:
+            if p in m.lower():
+                return f"ollama:{m}"
+    return f"ollama:{models[0]}"
+
+
+def _model_missing_hint(model: str, err: Exception) -> str:
+    if "ollama" in model.lower() or ":" in model:
+        return f"model not found — run:  ollama pull {model.split(':')[-1] if not model.startswith('ollama:') else model.split(':', 1)[1]}"
+    return (f"GGUF backend needs llama-cpp-python:  pip install \"novium-substrate[runtime]\"\n"
+            f"  (original error: {err})")
+
+
+def _status_report() -> dict:
+    rep = {"engine": {"cpp": False}, "deps": {}, "backends": {}, "packs": []}
+    try:
+        import rag_engine_cpp
+        rep["engine"]["cpp"] = True
+        rep["engine"]["version"] = rag_engine_cpp.version()
+    except Exception:
+        pass
+    for mod, label in [("numpy", "numpy"), ("sklearn", "embeddings(tfidf)"), ("gguf", "gguf"),
+                       ("faiss", "faiss"), ("llama_cpp", "llama-cpp-python"),
+                       ("pypdf", "pdf"), ("docx", "docx"), ("openpyxl", "xlsx"),
+                       ("PIL", "images"), ("torch", "torch(capture/train)")]:
+        try:
+            __import__(mod)
+            rep["deps"][label] = True
+        except Exception:
+            rep["deps"][label] = False
+    rep["backends"]["ollama"] = ollama_ok()
+    if rep["backends"]["ollama"]:
+        rep["backends"]["ollama_models"] = ollama_models()[:5]
+    from .engram.retriever import find_pack
+    for base in (pathlib.Path.cwd(), pathlib.Path.cwd() / "output", pathlib.Path.cwd() / "novium_demo_out"):
+        p = find_pack(base)
+        if p:
+            rep["packs"].append(str(p))
+    return rep
 
 
 # ---------------- build ----------------
@@ -64,7 +133,10 @@ def cmd_build(args):
         print("no files found in --docs")
         return 1
     _, _, m = res
-    print(f"✓ substrate built: {m['chunks']} chunks -> {m['engrams']} engrams ({args.pack_format}) -> {args.out}")
+    if not m.get("engrams"):
+        print(f"WARNING substrate built but 0 memories — docs may be empty or unreadable ({args.docs})")
+        return 1
+    print(f"OK substrate built: {m['chunks']} chunks -> {m['engrams']} engrams ({args.pack_format}) -> {args.out}")
     return 0
 
 
@@ -87,12 +159,18 @@ def _ensure_substrate(docs: str, out: str, pack_format: str = "binary", embeddin
 def cmd_ask(args):
     from .engram.retriever import EngramRetriever
     from .engram.context import build_context
-    pack = _ensure_substrate(args.docs, args.out, embedding=args.embedding)
+    docs = args.docs or "novium_demo_docs"
+    pack = _ensure_substrate(docs, args.out, embedding=args.embedding)
     r = EngramRetriever(pack)
     hits = r.recall(args.question, k=args.k)  # touch -> RL reward
     ctx, stats = build_context(hits, budget_tokens=args.budget)
     r.save()
     srcs = sorted({(h["engram"].get("sources") or [{}])[0].get("title", "?") for h in hits})
+    model = args.model
+    if model is None:  # plug-and-play: probe Ollama for any usable model
+        model = pick_auto_model(args.ollama_url)
+        if model:
+            print(f"[auto] using Ollama model: {model.split(':', 1)[1]}")
     if not stats.get("used"):
         print("no relevant memory found for that question — try different words or add docs.")
         return 1
@@ -167,6 +245,27 @@ def cmd_bench(args):
     return 0
 
 
+def cmd_status(args):
+    rep = _status_report()
+    eng = rep["engine"]
+    print("engine :", f"C++ {eng.get('version')}" if eng.get("cpp") else "python fallback (cpp/ optional)")
+    missing = [k for k, v in rep["deps"].items() if not v]
+    have = [k for k, v in rep["deps"].items() if v]
+    print("deps   :", ", ".join(have) if have else "(none)")
+    if missing:
+        print("missing:", ", ".join(missing), '- extras: pip install "novium-substrate[all]"')
+    print("ollama :", "running" if rep["backends"].get("ollama") else "not running (optional)")
+    if rep["backends"].get("ollama_models"):
+        print("         models:", ", ".join(rep["backends"]["ollama_models"]))
+    if rep["packs"]:
+        print("packs  :", "; ".join(rep["packs"]))
+    else:
+        print("packs  : none here yet — novium-ks demo or novium-ks build --docs <folder>")
+    auto = pick_auto_model()
+    print("auto   :", f"would use {auto}" if auto else "no auto model (ollama off) — context mode still works")
+    return 0
+
+
 # ---------------- recall / eval ----------------
 def cmd_recall(args):
     from .engram.context import context_for_query
@@ -197,9 +296,33 @@ def cmd_eval(args):
     return 0
 
 
+def cmd_build_agent(args):
+    from .agent_bridge.compile_agent import compile_agent_memory
+    stats = compile_agent_memory(args.agent_root, args.out, pack_format=args.pack_format)
+    print(f"OK agent memory: {stats['engrams']} engrams -> {stats['pack']}")
+    return 0
+
+
+def cmd_recall_agent(args):
+    from .agent_bridge.recall import recall
+    out = recall(args.agent_root, args.query, k=args.k, out_dir=args.out)
+    print(out["context"])
+    st = out["stats"]
+    print(f"\n# used={st.get('used')} tokens={st.get('tokens')}")
+    return 0
+
+
+def cmd_cycle_agent(args):
+    from .agent_bridge.compile_agent import run_cycle
+    rep = run_cycle(args.agent_root, args.out)
+    print(f"OK cycle: decayed={rep.get('decayed')} reinforced={rep.get('reinforced')} "
+          f"engrams={rep.get('engrams')}")
+    return 0
+
+
 # ---------------- parser ----------------
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="novium",
+    ap = argparse.ArgumentParser(prog="novium-ks",
                                  description="Novium Knowledge Substrate — RAG (all kinds) + engram memory for local GGUF models")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -208,23 +331,27 @@ def main(argv=None):
     p.add_argument("--model", default=None); p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     p.set_defaults(fn=cmd_demo)
 
+    p = sub.add_parser("status", help="plug-and-play state: engine, deps, backends, packs")
+    p.set_defaults(fn=cmd_status)
+
     p = sub.add_parser("build", help="compile a folder into the substrate")
-    p.add_argument("--docs", required=True); p.add_argument("-o", "--out", default="output")
+    p.add_argument("docs", nargs="?", default=None, help="folder with your documents")
+    p.add_argument("-o", "--out", default="output")
     p.add_argument("--extra", default=None, help="extra format besides engram (jsonl/csv/...)")
     p.add_argument("--embedding", default="tfidf")
     p.add_argument("--pack-format", choices=["jsonl", "binary"], default="binary")
     p.set_defaults(fn=cmd_build)
 
-    p = sub.add_parser("ask", help="grounded answer from your docs (model optional)")
-    p.add_argument("question"); p.add_argument("--docs", default=None)
+    p = sub.add_parser("ask", help="grounded answer from your docs (model auto-detected)")
+    p.add_argument("question"); p.add_argument("docs", nargs="?", default=None)
     p.add_argument("-o", "--out", default="novium_demo_out")
-    p.add_argument("--model", default=None, help="ollama:<name>, <name>, or path/to.gguf")
+    p.add_argument("--model", default=None, help="ollama:<name>, <name>, path/to.gguf — auto-detects Ollama if omitted")
     p.add_argument("--k", type=int, default=3); p.add_argument("--budget", type=int, default=400)
     p.add_argument("--embedding", default="tfidf"); p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     p.set_defaults(fn=cmd_ask)
 
     p = sub.add_parser("recall", help="raw memory context for a query")
-    p.add_argument("query"); p.add_argument("--docs", required=True)
+    p.add_argument("query"); p.add_argument("docs", nargs="?", default=None)
     p.add_argument("-o", "--out", default="novium_demo_out"); p.add_argument("--k", type=int, default=5)
     p.set_defaults(fn=cmd_recall)
 
@@ -242,7 +369,25 @@ def main(argv=None):
     p.add_argument("--report", default="output/knowledge_eval_report.json")
     p.set_defaults(fn=cmd_eval)
 
+    p = sub.add_parser("build-agent", help="compile an operator-skill project's memory into its substrate")
+    p.add_argument("agent_root"); p.add_argument("-o", "--out", default=None)
+    p.add_argument("--pack-format", choices=["jsonl", "binary"], default="binary")
+    p.set_defaults(fn=cmd_build_agent)
+
+    p = sub.add_parser("recall-agent", help="operator-skill semantic memory recall")
+    p.add_argument("agent_root"); p.add_argument("query"); p.add_argument("--k", type=int, default=5)
+    p.add_argument("-o", "--out", default=None)
+    p.set_defaults(fn=cmd_recall_agent)
+
+    p = sub.add_parser("cycle-agent", help="RL decay/reinforce/prune cycle for an agent's memory")
+    p.add_argument("agent_root"); p.add_argument("-o", "--out", default=None)
+    p.set_defaults(fn=cmd_cycle_agent)
+
     args = ap.parse_args(argv)
+    if getattr(args, "docs", None) is None and args.cmd in ("build",):
+        ap.error("build requires a docs folder")
+    if args.cmd == "build" and args.docs is None:
+        args.docs = "novium_demo_docs"
     return args.fn(args) or 0
 
 

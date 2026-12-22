@@ -43,13 +43,13 @@ def check_compat(agent_root) -> dict:
 
 
 def recall(agent_root: str, query: str, k: int = 5, auto_refresh: bool = True,
-           budget_tokens: int = 500) -> dict:
+           budget_tokens: int = 500, out_dir=None) -> dict:
     """Agent memory recall: stale->recompile, retrieve, touch, return context block."""
     agent_root = str(agent_root)
     check_compat(agent_root)
-    if auto_refresh and is_stale(agent_root):
-        compile_agent_memory(agent_root)
-    out_dir = engram_dir(agent_root)
+    out_dir = pathlib.Path(out_dir) if out_dir else engram_dir(agent_root)
+    if auto_refresh and is_stale(agent_root, out_dir):
+        compile_agent_memory(agent_root, out_dir)
     pack = find_pack(out_dir)
     if pack is None:
         return {"context": "", "hits": [], "stats": {"error": "no memory compiled"}}
