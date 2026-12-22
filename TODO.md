@@ -102,12 +102,21 @@
 - [ ] **CSV** option `full_embeddings=False` flag to avoid large sidecar `exporter.py:38`
 - [ ] **Docs** API docstrings + generated `docs/` via pdoc
 
+## PENDING — Substrate-side agent-skill features (v1.2 candidates)
+Full specs in `SUBSTRATE_ROADMAP.md` (from Novium-Agent-skill v1.2.0 audit, commit a0b5584). Contract: `agent_bridge >=1.0`, backward-compatible packs only.
+- [ ] **D5 Outcomes dashboard** — `novium-ks outcomes-agent` over `rewards.jsonl` (`agent_bridge/recall.py:69`) — S
+- [ ] **D3 Temporal edges** — parse `status: superseded-by <id>` (`agent_bridge/ingest.py:38`) → pack `supersedes` field → retriever/scheduler filtering — M
+- [ ] **D2 Core memory blocks** — `core_blocks.json` from compiler, always prepended by `recall.py:45`, ≤300 tokens — S-M
+- [ ] **E1 Embedding routing** — `novium-ks route-agent`, `SKILL<TAB>CONFIDENCE` contract, golden-set parity — M
+- [ ] **E2 Gray-zone LLM router** — local Qwen3-0.6B tier (measured ~40 tok/s CPU) + route cache — M (needs E1)
+
 ## NEXT STEPS (priority)
 1. **Validate cortex vectors on a real model** — `pip install torch transformers`, run `TransformersBackend` capture on Qwen2.5-0.5B, A/B exported cvec GGUFs in llama.cpp
 2. **Runtime shim** — `novium_runtime --model base.gguf --nengram domain.nengram.gguf` wiring KnnDecoder + context + cvec (all components tested, needs llama-cpp-python)
 3. Add `rag_engine/loaders/youtube_loader.py` + `requirements.txt: youtube-dl`
 4. Auto-run scheduler cycle in `skeleton/watch.py` after each build
 5. CI `.github/workflows/test.yml` running `tests/*.py` on 3.11/3.13
+6. Substrate-side agent-skill features (order D5→D3→D2→E1→E2) — specs in `SUBSTRATE_ROADMAP.md`
 
 ## HOW TO CONTRIBUTE
 1. Pick a `PENDING` item, create branch `feat/<name>`
