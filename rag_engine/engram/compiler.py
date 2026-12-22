@@ -463,10 +463,16 @@ class EngramCompiler:
         stats["brain"] = str(brain_path)
         stats["pack_format"] = pack_format
         stats["pack_bytes_per_engram"] = pack_bpe
+        # build + persist n-gram index for fast keyword lookup at recall
+        from .ngram_index import NgramIndex
+        ng = NgramIndex.build(engrams)
+        ng_path = out_dir / "ngram_index.json"
+        ng.save(ng_path)
+        stats["ngram_index"] = str(ng_path)
         if enrich_stats:
             stats["enrichment"] = enrich_stats
         logger.info(f"Engram pack -> {pack_path} ({stats['engrams']} engrams, "
-                    f"{stats['associations']} associations) + brain.json")
+                    f"{stats['associations']} associations) + brain.json + ngram_index.json")
         return stats
 
 

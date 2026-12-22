@@ -161,7 +161,7 @@ def cmd_ask(args):
     from .engram.context import build_context
     docs = args.docs or "novium_demo_docs"
     pack = _ensure_substrate(docs, args.out, embedding=args.embedding)
-    r = EngramRetriever(pack)
+    r = EngramRetriever(pack, always_check=args.always_check)
     hits = r.recall(args.question, k=args.k)  # touch -> RL reward
     ctx, stats = build_context(hits, budget_tokens=args.budget)
     r.save()
@@ -277,6 +277,7 @@ def cmd_recall(args):
         print(f"pack not found: {pack_path}")
         return 1
     pack = find_pack(pack_path) if pack_path.is_dir() else pack_path
+    r = EngramRetriever(pack, always_check=args.always_check)
     if pack_path.suffix == ".bpack":
         bp = BinaryPack(pack_path)
         hits = []
@@ -389,12 +390,14 @@ def main(argv=None):
     p.add_argument("--model", default=None, help="ollama:<name>, <name>, path/to.gguf — auto-detects Ollama if omitted")
     p.add_argument("--k", type=int, default=3); p.add_argument("--budget", type=int, default=400)
     p.add_argument("--embedding", default="tfidf"); p.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    p.add_argument("--always-check", action="store_true", help="always probe n-gram index for keyword matches (always-check mode)")
     p.set_defaults(fn=cmd_ask)
 
     p = sub.add_parser("recall", help="raw memory context for a query")
     p.add_argument("query"); p.add_argument("docs", nargs="?", default=None)
     p.add_argument("-o", "--out", default="novium_demo_out"); p.add_argument("--k", type=int, default=5)
     p.add_argument("--budget", type=int, default=400)
+    p.add_argument("--always-check", action="store_true", help="always probe n-gram index for keyword matches (always-check mode)")
     p.set_defaults(fn=cmd_recall)
 
     p = sub.add_parser("bench", help="latency / RAM / context-bill per strategy")

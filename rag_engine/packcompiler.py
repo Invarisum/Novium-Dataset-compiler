@@ -194,7 +194,16 @@ class PackCompiler:
         ))
             self.files_done[src] = pathlib.Path(local).stat().st_size
 
-        if not docs and not self.files_done:
+        if not docs:
+            if self.files_done:
+                # No new text docs but we already have engrams from a prior build.
+                # Return the existing pack_stats (flat compile stats) without
+                # nesting the manifest inside itself.
+                m = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+                m["completed"] = True
+                ps = m.get("pack_stats", m)
+                self._save_manifest(ps)
+                return ps
             return {"name": self.name, "engrams": 0, "completed": True}
 
         # chunk via pipeline machinery
