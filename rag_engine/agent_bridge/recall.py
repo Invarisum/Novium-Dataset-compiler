@@ -18,11 +18,35 @@ from .compile_agent import compile_agent_memory, is_stale, engram_dir, run_cycle
 
 logger = logging.getLogger("rag_engine")
 
+# contract: skill-side novium.json declares agent_bridge major it expects
+BRIDGE_MAJOR = 1
+
+
+def check_compat(agent_root) -> dict:
+    """Version handshake with the skill side. Warns (never hard-fails) on drift."""
+    agent_root = pathlib.Path(agent_root)
+    declared = None
+    for cand in (agent_root / "novium.json", agent_root / ".skill" / "novium.json"):
+        if cand.exists():
+            try:
+                declared = json.loads(cand.read_text(encoding="utf-8")).get("agent_bridge")
+                break
+            except Exception:
+                pass
+    status = "ok"
+    if declared is not None:
+        want_major = str(declared).lstrip(">=^~ ").split(".")[0]
+        if want_major != str(BRIDGE_MAJOR):
+            status = f"major-mismatch (skill expects {declared}, bridge is {BRIDGE_MAJOR}.x)"
+            logger.warning(f"agent bridge {status}")
+    return {"bridge_version": BRIDGE_MAJOR, "skill_declares": declared, "status": status}
+
 
 def recall(agent_root: str, query: str, k: int = 5, auto_refresh: bool = True,
            budget_tokens: int = 500) -> dict:
     """Agent memory recall: stale->recompile, retrieve, touch, return context block."""
     agent_root = str(agent_root)
+    check_compat(agent_root)
     if auto_refresh and is_stale(agent_root):
         compile_agent_memory(agent_root)
     out_dir = engram_dir(agent_root)
