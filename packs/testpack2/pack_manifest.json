@@ -1,0 +1,31 @@
+{
+  "name": "testpack2",
+  "pack_format": "binary",
+  "budget_gb": 1.0,
+  "budget_used": 0,
+  "sources_total": 7,
+  "sources_done": 2,
+  "pack": "packs\\testpack2\\engram_pack.bpack",
+  "pack_stats": {
+    "engrams": 2,
+    "by_type": {
+      "semantic": 2
+    },
+    "associations": 0,
+    "consolidated_groups": 0,
+    "pack": "packs\\testpack2\\engram_pack.bpack",
+    "brain": "packs\\testpack2\\brain.json",
+    "pack_format": "binary",
+    "pack_bytes_per_engram": 1282.5,
+    "name": "testpack2",
+    "sources_processed": 7,
+    "sources_failed": 0,
+    "budget_used": 0,
+    "budget_gb": 1.0,
+    "budget_remaining_gb": 1.0,
+    "elapsed_sec": 1.54,
+    "completed": false
+  },
+  "completed": false,
+  "updated_at": "2026-12-22T04:55:42Z"
+}

@@ -103,8 +103,10 @@ class PackCompiler:
     def _source_id(self, s: str) -> str:
         return hashlib.sha1(s.encode()).hexdigest()[:12]
 
-    def discover(self, paths: list[str], urls: list[str]) -> list[str]:
+    def discover(self, paths: list[str] | None = None, urls: list[str] | None = None) -> list[str]:
         """Collect unique sources not yet fully fetched."""
+        paths = paths or []
+        urls = urls or []
         sources = []
         seen = set(self.files_done)
         for p in paths:
@@ -169,6 +171,13 @@ class PackCompiler:
             if local is None:
                 continue
             src_path = pathlib.Path(local)
+            # skip non-text file types
+            text_exts = {".txt", ".md", ".markdown", ".rst", ".log", ".csv", ".json", ".yaml", ".yml",
+                         ".py", ".js", ".ts", ".jsx", ".tsx", ".java", ".cpp", ".c", ".go", ".rs",
+                         ".html", ".css", ".sql", ".php", ".rb", ".sh", ".bat", ".toml", ".ini",
+                         ".srt", ".vtt", ".epub"}
+            if src_path.suffix.lower() not in text_exts:
+                continue
             try:
                 text = src_path.read_text(encoding="utf-8", errors="ignore")
             except Exception:

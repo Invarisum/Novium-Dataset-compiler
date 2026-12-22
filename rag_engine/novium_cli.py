@@ -268,11 +268,33 @@ def cmd_status(args):
 
 # ---------------- recall / eval ----------------
 def cmd_recall(args):
-    from .engram.context import context_for_query
-    pack = _ensure_substrate(args.docs, args.out)
-    ctx, stats = context_for_query(pack, args.query, k=args.k)
-    print(ctx)
-    print(f"\n# used={stats['used']} tokens={stats['tokens']}")
+    from .engram.context import build_context
+    from .engram.retriever import EngramRetriever
+    from .engram.retriever import find_pack
+    from .engram.binary_pack import BinaryPack
+    pack_path = pathlib.Path(args.docs)
+    if not pack_path.exists():
+        print(f"pack not found: {pack_path}")
+        return 1
+    pack = find_pack(pack_path) if pack_path.is_dir() else pack_path
+    if pack_path.suffix == ".bpack":
+        bp = BinaryPack(pack_path)
+        hits = []
+        for e in bp.iter_engrams():
+            hits.append({"engram": e, "activation": e.get("importance", 0.5)})
+        # simple activation sort
+        hits.sort(key=lambda h: -h["engram"].get("importance", 0))
+        hits = hits[:args.k]
+        ctx, stats = build_context(hits, budget_tokens=args.budget)
+        print(ctx)
+        print(f"\n# used={len(hits)} tokens={stats.get('tokens', 0)}")
+    else:
+        r = EngramRetriever(pack)
+        hits = r.recall(args.query, k=args.k)  # touch -> RL reward
+        ctx, stats = build_context(hits, budget_tokens=args.budget)
+        r.save()
+        print(ctx)
+        print(f"\n# used={stats.get('used', 0)} tokens={stats.get('tokens', 0)}")
     return 0
 
 
@@ -372,6 +394,7 @@ def main(argv=None):
     p = sub.add_parser("recall", help="raw memory context for a query")
     p.add_argument("query"); p.add_argument("docs", nargs="?", default=None)
     p.add_argument("-o", "--out", default="novium_demo_out"); p.add_argument("--k", type=int, default=5)
+    p.add_argument("--budget", type=int, default=400)
     p.set_defaults(fn=cmd_recall)
 
     p = sub.add_parser("bench", help="latency / RAM / context-bill per strategy")

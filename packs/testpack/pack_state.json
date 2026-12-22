@@ -1,0 +1,12 @@
+{
+  "name": "testpack",
+  "budget_gb": 1.0,
+  "budget_used": 0,
+  "files_done": {
+    "C:\\Users\\uchih\\Novium software stack\\Novium RAG dataset compiler\\ingest\\hello.md": 101,
+    "C:\\Users\\uchih\\Novium software stack\\Novium RAG dataset compiler\\ingest\\sample.py": 31
+  },
+  "files_failed": [],
+  "sources_total": 7,
+  "updated_at": "2026-12-22T04:55:33Z"
+}

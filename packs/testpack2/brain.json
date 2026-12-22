@@ -1,0 +1,117 @@
+{
+  "version": "1.0",
+  "built_at": "2026-12-22T04:55:42Z",
+  "stats": {
+    "engrams": 2,
+    "by_type": {
+      "semantic": 2
+    },
+    "associations": 0,
+    "consolidated_groups": 0
+  },
+  "concepts": [],
+  "edges": [
+    {
+      "a": "kw:augmented",
+      "b": "kw:hello",
+      "weight": 1
+    },
+    {
+      "a": "kw:augmented",
+      "b": "kw:rag",
+      "weight": 1
+    },
+    {
+      "a": "kw:augmented",
+      "b": "kw:retrieval",
+      "weight": 1
+    },
+    {
+      "a": "kw:augmented",
+      "b": "rag",
+      "weight": 1
+    },
+    {
+      "a": "kw:hello",
+      "b": "kw:rag",
+      "weight": 1
+    },
+    {
+      "a": "kw:hello",
+      "b": "kw:retrieval",
+      "weight": 1
+    },
+    {
+      "a": "kw:hello",
+      "b": "rag",
+      "weight": 1
+    },
+    {
+      "a": "kw:rag",
+      "b": "kw:retrieval",
+      "weight": 1
+    },
+    {
+      "a": "kw:rag",
+      "b": "rag",
+      "weight": 1
+    },
+    {
+      "a": "kw:retrieval",
+      "b": "rag",
+      "weight": 1
+    },
+    {
+      "a": "kw:add",
+      "b": "kw:def",
+      "weight": 1
+    },
+    {
+      "a": "kw:add",
+      "b": "kw:return",
+      "weight": 1
+    },
+    {
+      "a": "kw:def",
+      "b": "kw:return",
+      "weight": 1
+    }
+  ],
+  "topics": [
+    {
+      "keywords": [
+        "augmented",
+        "context",
+        "generation",
+        "hello",
+        "paragraph",
+        "rag",
+        "retrieval",
+        "second"
+      ],
+      "engrams": [
+        "eng-7ad9cabff31de058"
+      ],
+      "size": 1,
+      "summary": "# Hello\nRAG is retrieval augmented generation.\nSecond paragr"
+    },
+    {
+      "keywords": [
+        "add",
+        "def",
+        "return"
+      ],
+      "engrams": [
+        "eng-b6187d575b45232f"
+      ],
+      "size": 1,
+      "summary": "def add(a,b):\n    return a+b"
+    }
+  ],
+  "timeline": [
+    [
+      "2026-12",
+      2
+    ]
+  ]
+}
