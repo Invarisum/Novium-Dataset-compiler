@@ -1,6 +1,9 @@
 {
-  "generatedAt": "2026-10-15T10:49:36.899607+00:00",
-  "lockfileVersion": 1,
-  "manifestFingerprint": "32e615280f640069",
-  "packages": {}
+  "arch": "x86_64",
+  "contentHash": "3e77d2026c7ab6aa358acd056b829de14ea7c445e6a7d5b736431330b6adc6a5",
+  "lockfileVersion": 2,
+  "manifestFingerprint": "1e4564b8c98896e6",
+  "packages": {},
+  "platform": "windows-x86_64",
+  "python": "cp313"
 }

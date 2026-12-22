@@ -6,22 +6,28 @@ openpyxl>=3.1.0
 beautifulsoup4>=4.12.0
 requests>=2.31.0
 pillow>=10.0.0
-# pillow-heif>=0.12.0  # HEIC support (optional)
 lxml>=5.0.0
 tqdm>=4.66.0
 numpy>=1.24.0
 scikit-learn>=1.3.0
-# optional - uncomment as needed
-# pymupdf>=1.23.0      # better pdf (faster + OCR fallback)
-# pytesseract>=0.3.10  # OCR for photos/screenshots + scanned PDFs
-# sentence-transformers>=2.5.0  # better embeddings (384-dim) + bge/minilm aliases
-# chromadb>=0.4.22     # vector DB
-# pyarrow>=14.0.0      # parquet / HF datasets
-# faster-whisper>=1.0.0  # video/audio transcription (needs ffmpeg)
-# ebooklib>=0.18       # epub books
-# watchdog>=3.0.0      # instant folder watch (else polling)
-# tkinterdnd2>=0.1.8   # drag & drop for desktop app
-# openai>=1.0.0        # openai embeddings
-# faiss-cpu>=1.7.4     # ANN index export (--format faiss)
-# gguf>=0.0.0          # .nengram shards + control-vector GGUF export (small, pure python)
-# torch / transformers / peft  # real cortex capture + skill-pack training (heavy, lazy imports)
+
+# Optional dependencies are declared as extras in pyproject.toml (single source
+# of truth). The code degrades gracefully when they are missing (embedder falls
+# back to tfidf, OCR/video/epub features disable themselves). Install what you
+# need with pip:
+#
+#   pip install -e .[all]           # curated full-featured install
+#   pip install -e .[neural]        # better embeddings (bge/minilm aliases)
+#   pip install -e .[ocr]           # pymupdf + tesseract OCR
+#   pip install -e .[runtime]       # llama-cpp-python GGUF backend
+#   pip install -e .[ann]           # faiss ANN index export
+#   pip install -e .[gguf]          # .nengram shards + control-vector export
+#   pip install -e .[transcribe]    # video/audio transcription (needs ffmpeg)
+#   pip install -e .[docs]          # epub books
+#   pip install -e .[watch]         # instant folder watch (else polling)
+#   pip install -e .[desktop]       # drag & drop for desktop app
+#   pip install -e .[openai-embed]  # openai embeddings
+#   pip install -e .[parquet]       # parquet / HF datasets
+#   pip install -e .[chroma]        # chromadb vector store
+#   pip install -e .[heic]          # HEIC image support
+#   pip install -e .[training]      # real cortex capture + skill-pack training

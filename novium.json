@@ -32,10 +32,20 @@
       "report": "STRESS_REPORT.md"
     },
     "nupm": {
-      "install": "pip install -r requirements.txt",
+      "install": "py -3 -m pip install -r requirements.txt",
       "sync": "nupm workspace sync",
-      "stress": "nupm stress --path .",
-      "run": "python cli.py --help"
+      "build": "py -3 -m build",
+      "test": "cd ..\\Novium Test framework && py -3 -m universal_stress --tier quick --only rag --workspace ..",
+      "stress": "nupm stress --path . --extra-args \"--workspace ..\"",
+      "run": "py -3 cli.py --help"
+    },
+    "artifacts": {
+      "cli": "cli.py",
+      "tests": "tests",
+      "cpp_pyd": [
+        "rag_engine_cpp.cp313-win_amd64.pyd",
+        "rag_engine_cpp.pyd"
+      ]
     }
   }
 }

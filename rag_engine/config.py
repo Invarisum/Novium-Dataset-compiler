@@ -66,5 +66,5 @@ class PipelineConfig:
         for f in self.output_formats:
             assert f in valid_formats, f"bad output format {f}, valid: {valid_formats}"
         if self.output_file:
-            assert pathlib.Path(self.output_file).suffix.lower() in (".csv",".json",".jsonl",".md",".parquet",".db"), "output_file must be .csv/.json/.jsonl/.md/.parquet/.db"
+            assert Path(self.output_file).suffix.lower() in (".csv",".json",".jsonl",".md",".parquet",".db"), "output_file must be .csv/.json/.jsonl/.md/.parquet/.db"
         return self
