@@ -26,6 +26,18 @@
   "ecosystem": {
     "workspace": "..\\novium.workspace.json",
     "role": "rag-dataset",
+    "cache": {
+      "manifest": ".novium/installed.json",
+      "root": ".novium/cache",
+      "shared": true,
+      "kinds": ["dataset", "skill"],
+      "unified_with": "novium_agent_skill"
+    },
+    "skills": {
+      "agent_bridge": "../Novium Agent skill",
+      "module": "agent_bridge",
+      "improves_with": "agent-improve"
+    },
     "stress": {
       "suite": "rag",
       "command": "python -m novium_stress --tier quick --only rag",
