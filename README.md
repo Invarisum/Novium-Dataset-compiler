@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/social-preview.svg" width="100%" alt="Novium Dataset Compiler banner"/>
+  <img src="docs/assets/logo-novium-dataset-compiler.gif" width="190" alt="Novium Dataset Compiler logo — teal hexagon whose progress bar snakes around and an N fades in"/>
 </p>
 
 <p align="center">
@@ -10,10 +10,11 @@
   <a><img src="https://img.shields.io/badge/Python-3.10%20%E2%80%93%203.13-22d3ee.svg" alt="Python"></a>
 </p>
 
-<h1 align="center">
-  <img src="docs/assets/logo-novium-dataset-compiler.svg" width="96" alt="Novium Dataset Compiler logo"/><br/>
-  Novium Dataset Compiler
-</h1>
+<h1 align="center">Novium Dataset Compiler</h1>
+
+<p align="center">
+  <img src="docs/assets/demo.gif" width="900" alt="demo — novium demo compiles docs into engram packs, then novium ask recalls in 0.2 ms"/>
+</p>
 
 <p align="center">
   Turn any folder — notes, PDFs, code, videos, links — into an <b>engram memory pack</b>: typed memory traces (semantic facts / episodic events / procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't. Then recall it from <b>any GGUF model</b> via native llama.cpp control vectors, prompt injection, or a kNN decode blend — <b>0.2 ms recall, ~46 context tokens, SSD-first, no post-training.</b>
