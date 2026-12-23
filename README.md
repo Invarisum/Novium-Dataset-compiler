@@ -1,8 +1,36 @@
-# Novium Knowledge Substrate
+<p align="center">
+  <img src="docs/assets/social-preview.svg" width="100%" alt="Novium Dataset Compiler banner"/>
+</p>
 
-**Give a local GGUF model more knowledge â€” with 0.2 ms recall, 0.002 MB RAM, and ~46 context tokens per query. No post-training. SSD-first.**
+<p align="center">
+  <a href="https://github.com/Invarisum/Novium-Dataset-compiler/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-22d3ee.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22d3ee.svg" alt="License: MIT"></a>
+  <a href="https://github.com/Invarisum/Novium-Dataset-compiler/releases/latest"><img src="https://img.shields.io/github/v/release/Invarisum/Novium-Dataset-compiler?label=latest" alt="Latest release"></a>
+  <a href="#-local--offline-tier"><img src="https://img.shields.io/badge/local%20tier-%240%20%C2%B7%20offline-fbbf24.svg" alt="Local tier: $0 offline"></a>
+  <a><img src="https://img.shields.io/badge/Python-3.10%20%E2%80%93%203.13-22d3ee.svg" alt="Python"></a>
+</p>
 
-Turn any folder â€” notes, PDFs, code, videos, links â€” into an **engram memory pack**: typed memory traces (semantic facts / episodic events / procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't. Then recall it from **any GGUF model** via native llama.cpp control vectors, prompt injection, or a kNN decode blend.
+<h1 align="center">
+  <img src="docs/assets/logo-novium-dataset-compiler.svg" width="96" alt="Novium Dataset Compiler logo"/><br/>
+  Novium Dataset Compiler
+</h1>
+
+<p align="center">
+  Turn any folder — notes, PDFs, code, videos, links — into an <b>engram memory pack</b>: typed memory traces (semantic facts / episodic events / procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't. Then recall it from <b>any GGUF model</b> via native llama.cpp control vectors, prompt injection, or a kNN decode blend — <b>0.2 ms recall, ~46 context tokens, SSD-first, no post-training.</b>
+</p>
+
+<details open>
+<summary><b>🔗 Quick links</b></summary>
+
+| | |
+|---|---|
+| **Install** | `nupm install dataset-compiler`  ·  `bash install.sh`  ·  `pip install git+https://github.com/Invarisum/novium-dataset-compiler.git` |
+| **One-liner** | `bash install.sh` (Linux/macOS) · `powershell -ExecutionPolicy Bypass -File install.ps1` (Windows) |
+| **Run** | `py -3 cli.py --help` · `nupm x dataset-compiler --help` |
+| **Pair with** | [Novium Agent skill](https://github.com/Invarisum/Novium-Agent-skill) via `nupm install agent-improve` |
+| **Docs** | `FEATURES.md` · `TODO.md` · `RELEASE_NOTES.md` · `SECURITY_AUDIT.md` |
+
+</details>
 
 ## 30-second start
 
