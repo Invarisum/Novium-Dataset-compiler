@@ -73,6 +73,30 @@ pip install -e ".[runtime]"            # + llama-cpp-python for direct GGUF answ
 
 Python 3.10–3.13 · Windows/Linux/macOS · Apache-2.0 models, MIT code. (PyPI release queued right after the GitHub ship.)
 
+### One-line installers
+
+\`\`\`bash
+# Linux / macOS
+bash install.sh
+
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File install.ps1
+\`\`\`
+
+Clones the repo to `~/.novium/rag-compiler` and runs `pip install -r requirements.txt`. Afterward:
+
+\`\`\`bash
+py -3 cli.py --help        # full RAG engine CLI
+nupm x dataset-compiler --help   # one-off run from any project, no install
+\`\`\`
+
+Or via [NUPM](https://github.com/Invarisum/Novium-Universal-Package-Manager):
+
+\`\`\`bash
+nupm install dataset-compiler     # install this compiler into a project
+nupm install agent-improve        # install compiler + agent skill together
+\`\`\`
+
 ## Docs
 
 - `FEATURES.md` — full feature matrix with `path:line` refs
