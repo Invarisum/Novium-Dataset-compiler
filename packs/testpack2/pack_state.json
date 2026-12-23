@@ -3,8 +3,8 @@
   "budget_gb": 1.0,
   "budget_used": 0,
   "files_done": {
-    "C:\\Users\\uchih\\Novium software stack\\Novium RAG dataset compiler\\ingest\\hello.md": 101,
-    "C:\\Users\\uchih\\Novium software stack\\Novium RAG dataset compiler\\ingest\\sample.py": 31
+    "C:\\Users\\uchih\\Novium software stack\\Novium Dataset Compiler\\ingest\\hello.md": 101,
+    "C:\\Users\\uchih\\Novium software stack\\Novium Dataset Compiler\\ingest\\sample.py": 31
   },
   "files_failed": [],
   "sources_total": 7,

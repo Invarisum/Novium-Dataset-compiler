@@ -1,5 +1,5 @@
 {
-  "name": "novium_rag_compiler",
+  "name": "novium_dataset_compiler",
   "version": "1.1.0",
   "edition": "2026",
   "kind": "dataset",

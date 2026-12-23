@@ -1,8 +1,8 @@
 # Novium Knowledge Substrate
 
-**Give a local GGUF model more knowledge — with 0.2 ms recall, 0.002 MB RAM, and ~46 context tokens per query. No post-training. SSD-first.**
+**Give a local GGUF model more knowledge â€” with 0.2 ms recall, 0.002 MB RAM, and ~46 context tokens per query. No post-training. SSD-first.**
 
-Turn any folder — notes, PDFs, code, videos, links — into an **engram memory pack**: typed memory traces (semantic facts / episodic events / procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't. Then recall it from **any GGUF model** via native llama.cpp control vectors, prompt injection, or a kNN decode blend.
+Turn any folder â€” notes, PDFs, code, videos, links â€” into an **engram memory pack**: typed memory traces (semantic facts / episodic events / procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't. Then recall it from **any GGUF model** via native llama.cpp control vectors, prompt injection, or a kNN decode blend.
 
 ## 30-second start
 
@@ -11,7 +11,7 @@ pip install novium-substrate        # or: pip install -e . from a clone
 novium demo                         # compiles sample docs, answers 3 questions, prints the bench
 ```
 
-That's the whole product — compile once, recall cheap, cite sources.
+That's the whole product â€” compile once, recall cheap, cite sources.
 
 ## Ask your docs (with your local model)
 
@@ -20,13 +20,13 @@ novium ask "how does recall activation work?" --docs ./my-notes --model qwen3:0.
 ```
 
 ```text
-Recall activation = relevance × importance × recency, with one-hop association
+Recall activation = relevance Ã— importance Ã— recency, with one-hop association
 spread. Rewarded memories strengthen; unused ones decay with a 30-day half-life.
 
 # sources: engram.md | context: 98 tok | gen: 412 ms
 ```
 
-Works with **Ollama** (`--model qwen3:0.6b`, zero extra deps) or **GGUF paths** (`--model model.gguf`, via llama-cpp-python). No model attached? `ask` prints the grounded, sourced context block anyway — the knowledge layer works standalone.
+Works with **Ollama** (`--model qwen3:0.6b`, zero extra deps) or **GGUF paths** (`--model model.gguf`, via llama-cpp-python). No model attached? `ask` prints the grounded, sourced context block anyway â€” the knowledge layer works standalone.
 
 ## Measured, not claimed
 
@@ -35,17 +35,17 @@ strategy       kind   ram   index    lat ms   RAM MB  ctx tok
 engram         memory low   none     0.20     0.002     46.0
 hipporag       corpus med   graph    2.39     0.014     25.5
 hybrid         corpus med   tfidf    2.60     0.007     82.0
-...            (14 strategies — novium bench --docs ./my-notes)
+...            (14 strategies â€” novium bench --docs ./my-notes)
 ```
 
 - **Binary pack: ~950k engrams per GB** (measured 50k streaming write, 1,126 B/engram; fp16/int8/none embed modes)
-- **Knowledge capacity** (2 bits/param law, ICLR 2025): 0.6B ≈ 150 MB, 3B ≈ 750 MB, 7B ≈ 1.75 GB — a 1 GB substrate is 3–7B-class *storage*, 100% extractable vs ~10–40% parametric
-- **Retrieval ≈ 10–25× parameter equivalence on covered knowledge** (kNN-LM, RETRO — ICLR/ICML)
+- **Knowledge capacity** (2 bits/param law, ICLR 2025): 0.6B â‰ˆ 150 MB, 3B â‰ˆ 750 MB, 7B â‰ˆ 1.75 GB â€” a 1 GB substrate is 3â€“7B-class *storage*, 100% extractable vs ~10â€“40% parametric
+- **Retrieval â‰ˆ 10â€“25Ã— parameter equivalence on covered knowledge** (kNN-LM, RETRO â€” ICLR/ICML)
 - **Knowledge-equivalence eval included**: `novium eval --model tiny.gguf --big 7b.gguf` measures the lift on your own corpus instead of trusting claims
 
 ## What it is / what it isn't
 
-| ✅ | ❌ |
+| âœ… | âŒ |
 |---|---|
 | Domain factuality with citations | reasoning / math / generation polish (model's job) |
 | Memory that sharpens with use (RL) | general world knowledge beyond your corpus |
@@ -54,10 +54,10 @@ hybrid         corpus med   tfidf    2.60     0.007     82.0
 
 ## The GGUF substrate
 
-- **Cortex control vectors** — compiled from your docs, load natively: `llama-server -m base.gguf --control-vector cortex_X.gguf` (no training; PCA over activation pairs)
-- **`.nengram` shards** — fingerprinted GGUF containers (model family, tokenizer hash), 1k engrams ≈ 25 KB index
-- **kNN decode leg** — `p = (1−λ)·p_model + λ·p_kNN`, entropy-gated so the SSD is touched only when the model is unsure
-- **Skill packs** — Gekhman-filtered LoRA/DoRA (never trains on unknown facts — that teaches hallucination), DARE/TIES composition, GGUF-LoRA export
+- **Cortex control vectors** â€” compiled from your docs, load natively: `llama-server -m base.gguf --control-vector cortex_X.gguf` (no training; PCA over activation pairs)
+- **`.nengram` shards** â€” fingerprinted GGUF containers (model family, tokenizer hash), 1k engrams â‰ˆ 25 KB index
+- **kNN decode leg** â€” `p = (1âˆ’Î»)Â·p_model + Î»Â·p_kNN`, entropy-gated so the SSD is touched only when the model is unsure
+- **Skill packs** â€” Gekhman-filtered LoRA/DoRA (never trains on unknown facts â€” that teaches hallucination), DARE/TIES composition, GGUF-LoRA export
 
 ## Also a full RAG engine
 
@@ -66,12 +66,12 @@ hybrid         corpus med   tfidf    2.60     0.007     82.0
 ## Install
 
 ```bat
-pip install git+https://github.com/Invarisum/Novium-RAG-Dataset-compiler.git   # core + CLI (novium-ks)
+pip install git+https://github.com/Invarisum/novium-dataset-compiler.git   # core + CLI (novium-ks)
 pip install -e ".[all]"                # from a clone: + ingest loaders, embeddings, gguf, faiss
 pip install -e ".[runtime]"            # + llama-cpp-python for direct GGUF answering
 ```
 
-Python 3.10–3.13 · Windows/Linux/macOS · Apache-2.0 models, MIT code. (PyPI release queued right after the GitHub ship.)
+Python 3.10â€“3.13 Â· Windows/Linux/macOS Â· Apache-2.0 models, MIT code. (PyPI release queued right after the GitHub ship.)
 
 ### One-line installers
 
@@ -99,6 +99,7 @@ nupm install agent-improve        # install compiler + agent skill together
 
 ## Docs
 
-- `FEATURES.md` — full feature matrix with `path:line` refs
-- `SMALL_WEIGHTS_RESEARCH.md` — the research: RAG/engram/steering/LoRA/editing/memory-layers, capacity math, hardware reality, community model digest
-- `TODO.md` — done vs pending · `RELEASE_NOTES.md` — v1.1.0 changelog
+- `FEATURES.md` â€” full feature matrix with `path:line` refs
+- `SMALL_WEIGHTS_RESEARCH.md` â€” the research: RAG/engram/steering/LoRA/editing/memory-layers, capacity math, hardware reality, community model digest
+- `TODO.md` â€” done vs pending Â· `RELEASE_NOTES.md` â€” v1.1.0 changelog
+

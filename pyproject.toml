@@ -58,8 +58,9 @@ all = [
 novium-ks = "rag_engine.novium_cli:main"
 
 [project.urls]
-Homepage = "https://github.com/Invarisum/Novium-RAG-Dataset-compiler"
+Homepage = "https://github.com/Invarisum/novium-dataset-compiler"
 
 [tool.setuptools.packages.find]
 include = ["rag_engine*"]
 exclude = ["tests*", "skeleton*", "output*", "ingest*", "examples*", "cpp*", "dist*"]
+

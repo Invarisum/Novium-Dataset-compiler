@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Novium RAG Dataset Compiler - one-line installer (Linux/macOS)
+# Novium Dataset Compiler - one-line installer (Linux/macOS)
 # Usage: bash install.sh
 set -euo pipefail
-REPO="https://github.com/Invarisum/Novium-RAG-Dataset-compiler.git"
+REPO="https://github.com/Invarisum/novium-dataset-compiler.git"
 DEST="${NOVIUM_RAG_HOME:-$HOME/.novium/rag-compiler}"
 
 command -v git >/dev/null 2>&1 || { echo "git required" >&2; exit 1; }
@@ -15,5 +15,6 @@ cd "$DEST"
 git pull --ff-only >/dev/null 2>&1 || true
 
 python3 -m pip install -r requirements.txt
-echo "Novium RAG Dataset Compiler installed at $DEST"
+echo "Novium Dataset Compiler installed at $DEST"
 echo "Run: python3 cli.py --help   (or: nupm x dataset-compiler --help)"
+

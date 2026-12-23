@@ -1,4 +1,4 @@
-// novium_rag_plugin.cpp — Novium RAG Dataset Compiler native plugin port.
+// novium_rag_plugin.cpp â€” Novium Dataset Compiler native plugin port.
 // Bridges RAG ingest/chunk/embed/export vector datasets into the runtime.
 // Build: g++ -shared -fPIC -O2 -std=c++20 -DNOVIUM_PLUGIN_EXPORTS=1
 //   -I"<stack>/Novium Runtime/include"
@@ -32,7 +32,7 @@ extern "C" void novium_plugin_shutdown(void) {}
 extern "C" int32_t novium_plugin_info(novium_plugin_info_t* info) {
     if (!info) return NOVIUM_ERR_INVALID_ARG;
     info->role = "rag-dataset";
-    info->name = "Novium RAG Dataset Compiler Plugin";
+    info->name = "Novium Dataset Compiler Plugin";
     info->vendor = "Novium Team";
     info->version_major = 1;
     info->version_minor = 0;
@@ -70,3 +70,4 @@ extern "C" int32_t novium_plugin_tensor_free(
     if (ptr) std::free(ptr);
     return NOVIUM_OK;
 }
+
