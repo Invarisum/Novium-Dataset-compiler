@@ -1,6 +1,8 @@
 # Novium Dataset Compiler — Technical Reference
 
-Deep-dive on the knowledge substrate: control vectors, `.nengram` shards, kNN decode gating, RL scheduler, capacity math, and the agent-bridge contract. This is the "nerd everything out" companion to [`README.md`](./README.md).
+Deep-dive on the knowledge substrate: control vectors, `.nengram` shards, kNN decode gating, RL scheduler, capacity math, and the agent-bridge contract. This is the "nerd everything out" companion to [`README.md`](./README.md). *(bring snacks, this one is long)*
+
+<!-- if you understand everything here, you are legally a nerd now -->
 
 ---
 

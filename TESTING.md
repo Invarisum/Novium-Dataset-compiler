@@ -2,6 +2,10 @@
 
 Official test suite for validating the Novium Engram knowledge substrate.
 
+> *(yes, we actually test it. shocking, right?)*
+
+<!-- "it works on my machine" is not a test strategy lah -->
+
 ## Overview
 
 The Engram test suite validates five core claims:

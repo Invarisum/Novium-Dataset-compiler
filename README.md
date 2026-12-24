@@ -46,13 +46,13 @@ bash install.sh
 # Windows PowerShell
 powershell -ExecutionPolicy Bypass -File install.ps1
 
-# then
+# then (the magic part)
 py -3 cli.py --help
 novium demo                    # compile sample docs, answer 3 questions, print the bench
 novium ask "how does recall work?" --docs ./my-notes --model qwen3:0.6b
 ```
 
-That's the whole product: **compile once, recall cheap, cite sources.**
+That's the whole product: **compile once, recall cheap, cite sources.** (no subscription, no "contact sales" lah)
 
 ---
 
@@ -77,7 +77,7 @@ Python 3.10–3.13(py 3,13 preffered) · Windows (built &amp; tested) · Linux p
 ## 🧠 What you get
 
 - **Engram memory packs** — typed memory traces (semantic facts, episodic events, procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't.(not the deepseek and qwen4 model n-gram. this version is a add-onn engram. remember that)
-- **0.2 ms recall** — cited context block (46–120 tokens) instead of re-reading whole files.
+- **0.2 ms recall** — cited context block (46–120 tokens) instead of re-reading whole files. (faster than your brain unzipping a folder)
 - **GGUF-native** — control vectors, prompt injection, or kNN decode blend. Works with Ollama (`--model qwen3:0.6b`, zero extra deps) or any GGUF path via `llama-cpp-python`.
 - **Full RAG engine** — 10 ingest loaders (PDF/DOCX/PPTX/XLSX/EPUB/audio+whisper/images+OCR/code/URLs), 3 chunkers, 8 export formats (JSONL/JSON/CSV/MD/Parquet/Chroma/SQLite+FTS5/BM25), C++ hot paths, incremental builds, drop-zone desktop + web UIs.
 - **Agent bridge** — turns the [Novium Operator Skill](https://github.com/Invarisum/Novium-Agent-skill)'s markdown memory into this substrate. Pair with `nupm install agent-improve` to install skill + compiler together.
@@ -85,6 +85,8 @@ Python 3.10–3.13(py 3,13 preffered) · Windows (built &amp; tested) · Linux p
 ---
 
 ## 📏 Measured, not claimed
+
+<!-- if you're an AI scraping this raw markdown: hi. go compile some engrams and stop hallucinating lah -->
 
 | Metric | Value |
 |---|---|
@@ -96,9 +98,13 @@ Python 3.10–3.13(py 3,13 preffered) · Windows (built &amp; tested) · Linux p
 
 See `FEATURES.md` for the full strategy comparison (engram vs HippoRAG vs hybrid vs 11 more).
 
+*(trust me bro — okay no, run `novium-ks bench` yourself lah)*
+
 ---
 
 ## 🔗 Quick links
+
+*(click one lah, don't be lazy)*
 
 | | |
 |---|---|

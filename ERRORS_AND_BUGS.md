@@ -2,6 +2,10 @@
 
 All issues hit during v1→v3, fixes with file:line, and remaining known bugs.
 
+> *(errors happen lah — at least they're documented now)*
+
+<!-- if you found a bug that's not listed here, congrats, you found a new one -->
+
 ## FIXED
 
 ### 1. Hidden-path filtered workspace `..... to dataset`

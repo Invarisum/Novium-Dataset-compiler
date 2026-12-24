@@ -214,6 +214,7 @@ def cmd_demo(args):
     out = args.out or "novium_demo_out"
     print("[demo] compiling substrate...")
     _ensure_substrate(str(docs), out)
+    # three questions, no model needed — context mode is the free flex
     questions = ["how does recall activation work?",
                  "what loads natively in llama.cpp?",
                  "what GPU size runs the full substrate?"]

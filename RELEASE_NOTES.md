@@ -1,5 +1,9 @@
 # Release Notes — Novium Knowledge Substrate v1.1.0
 
+<!-- release notes are real, the beta tag is real too. we are honest-ish -->
+
+> *(yes it is actually shipped, no vaporware lah)*
+
 **Ship date: 2026-12-23, 20:00** · ships together with Novium Agent Skill v1.1.0
 **Base:** v1.0.0 (Universal RAG Dataset Engine v3 — C++ accelerated, 10 loaders, 8 export formats)
 
@@ -46,10 +50,10 @@ The compiler is now a **knowledge substrate**: it still builds RAG datasets (bet
 - CSV exporter deprecation; silent-truncation traps documented
 
 ## Quality
-- **98 tests passed, 1 skipped** (env-gated) across 13 suites — incl. live cross-repo integration against the Agent Skill repo
+- **98 tests passed, 1 skipped** (env-gated) across 13 suites — incl. live cross-repo integration against the Agent Skill repo (the 1 skipped is shy, don't bully it)
 - Verified end-to-end on real corpora: ingest → engram → recall → cortex GGUFs → shard → kNN blend → skill pack → distill → gated edit → RL cycle
 
 ## Known limits (honest)
-- Reasoning/math/generation quality are the base model's — the substrate adds knowledge, not intelligence
+- Reasoning/math/generation quality are the base model's — the substrate adds knowledge, not intelligence (your model still dumb, now it just remembers things lah)
 - Real-GPU validation of cortex capture pending (`TransformersBackend` is code-complete, mock-verified); runtime decode shim needs `llama-cpp-python` installed
 - English-centric entity extraction; multilingual leaks are a base-model issue (see research §11–13)
