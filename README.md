@@ -2,6 +2,8 @@
   <img src="docs/assets/logo-novium-dataset-compiler.gif" width="220" alt="Novium Dataset Compiler — neural net plugging into an external SSD"/>
 </p>
 
+<h1 align="center">Novium Dataset Compiler</h1>
+
 <p align="center">
   <a href="https://github.com/Invarisum/Novium-Dataset-compiler/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-22d3ee.svg?style=flat-square" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22d3ee.svg?style=flat-square" alt="License: MIT"></a>
@@ -14,13 +16,16 @@
   <a href="https://github.com/Invarisum/Novium-Dataset-compiler/stargazers"><img src="https://img.shields.io/github/stars/Invarisum/Novium-Dataset-compiler?style=flat-square" alt="GitHub stars"></a>
 </p>
 
-<h1 align="center">Novium Dataset Compiler</h1>
+<p align="center"><b>Give any local GGUF model a memory. Compile your notes, PDFs, code, videos, and links into engram memory packs — then recall them in 0.2 ms, offline, for $0. No post-training. No API keys.</b></p>
 
 <p align="center">
-  <img src="docs/assets/demo.gif" width="940" alt="demo — novium demo compiles docs into engram packs, then novium ask recalls in 0.2 ms"/>
+  <b>Release:</b> <code>v1.1.0</code> <sub>(Beta · Novium Knowledge Substrate)</sub> — ships with Novium Agent Skill v1.1.0 · <a href="RELEASE_NOTES.md">release notes</a><br/>
+  <sub>⚠️ <b>Platforms:</b> built &amp; tested on <b>Windows</b> only (CI runs on <code>windows-latest</code>). <b>macOS is not supported.</b> The C++ hot paths are Windows-only (<code>build.bat</code>); Linux runs the pure-Python fallback. The llama.cpp runtime shim needs <code>llama-cpp-python</code> (Ollama works without it); GPU cortex capture is mock-verified. Entity extraction is English-centric.</sub>
 </p>
 
-<p align="center"><b>Give any local GGUF model a memory. Compile your notes, PDFs, code, videos, and links into engram memory packs — then recall them in 0.2 ms, offline, for $0. No post-training. No API keys.</b></p>
+<p align="center">
+  <img src="docs/assets/demo.gif" width="940" alt="demo — novium-ks demo compiles docs into engram packs, recalls answers with sources, and prints the resource bench"/>
+</p>
 
 ---
 
@@ -35,7 +40,7 @@ Think of it as a neural net (your docs) getting plugged into an external SSD (th
 ## ⚡ 30-second start
 
 ```bash
-# Linux / macOS
+# Linux (pure-Python fallback; macOS is not supported)
 bash install.sh
 
 # Windows PowerShell
@@ -55,7 +60,7 @@ That's the whole product: **compile once, recall cheap, cite sources.**
 
 | Method | Command |
 |---|---|
-| **One-liner (Linux/macOS)** | `bash install.sh` |
+| **One-liner (Linux)** | `bash install.sh` (macOS not supported) |
 | **One-liner (Windows)** | `powershell -ExecutionPolicy Bypass -File install.ps1` |
 | **pip (core + CLI)** | `pip install git+https://github.com/Invarisum/novium-dataset-compiler.git` |
 | **pip (editable, all loaders)** | `pip install -e ".[all]"` |
@@ -65,7 +70,7 @@ That's the whole product: **compile once, recall cheap, cite sources.**
 
 The one-liners clone to `~/.novium/rag-compiler` and run `pip install -r requirements.txt`. Afterward, `py -3 cli.py --help` gives you the full RAG engine CLI, and `nupm x dataset-compiler --help` runs it one-off from any project without installing.
 
-Python 3.10–3.13 · Windows/Linux/macOS · MIT code.
+Python 3.10–3.13 · Windows (built &amp; tested) · Linux pure-Python fallback · MIT code. **macOS is not supported.**
 
 ---
 

@@ -223,7 +223,8 @@ def cmd_demo(args):
     for q in questions:
         print(f"\n=== Q: {q}")
         ns = argparse.Namespace(docs=str(docs), out=out, question=q, model=model,
-                                k=3, budget=400, embedding="tfidf", ollama_url=args.ollama_url)
+                                k=3, budget=400, embedding="tfidf", ollama_url=args.ollama_url,
+                                always_check=False)
         cmd_ask(ns)
     print("\n=== resource bench (tiny mode) ===")
     cmd_bench(argparse.Namespace(docs=str(docs), out=out, resource_mode="tiny", k=3,
