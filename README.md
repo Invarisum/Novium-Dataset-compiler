@@ -29,7 +29,7 @@
 
 ---
 
-## 🪝 The hook in one paragraph
+## what is this guy?
 
 Most RAG tools either send your data to a third-party API or need a GPU cluster to run. Novium Dataset Compiler does neither. It turns any folder on your machine into an **engram memory pack** — a fingerprinted `.nengram` shard — that plugs directly into a GGUF model via native `llama.cpp` control vectors, prompt injection, or a kNN decode blend. Recall is **0.2 ms**, costs **~46 context tokens**, and never leaves your SSD.
 
@@ -66,17 +66,17 @@ That's the whole product: **compile once, recall cheap, cite sources.**
 | **pip (editable, all loaders)** | `pip install -e ".[all]"` |
 | **pip (runtime, GGUF answering)** | `pip install -e ".[runtime]"` |
 | **NUPM (short name)** | `nupm install dataset-compiler` |
-| **NUPM (skill + compiler)** | `nupm install agent-improve` |
+| **NUPM (skill + compiler)** | `nupm install agent-improve` | (such a good stuff no)
 
 The one-liners clone to `~/.novium/rag-compiler` and run `pip install -r requirements.txt`. Afterward, `py -3 cli.py --help` gives you the full RAG engine CLI, and `nupm x dataset-compiler --help` runs it one-off from any project without installing.
 
-Python 3.10–3.13 · Windows (built &amp; tested) · Linux pure-Python fallback · MIT code. **macOS is not supported.**
+Python 3.10–3.13(py 3,13 preffered) · Windows (built &amp; tested) · Linux pure-Python fallback · MIT code. **macOS is not supported.**
 
 ---
 
 ## 🧠 What you get
 
-- **Engram memory packs** — typed memory traces (semantic facts, episodic events, procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't.
+- **Engram memory packs** — typed memory traces (semantic facts, episodic events, procedural how-tos) with importance, associations, and an RL scheduler that strengthens what you use and forgets what you don't.(not the deepseek and qwen4 model n-gram. this version is a add-onn engram. remember that)
 - **0.2 ms recall** — cited context block (46–120 tokens) instead of re-reading whole files.
 - **GGUF-native** — control vectors, prompt injection, or kNN decode blend. Works with Ollama (`--model qwen3:0.6b`, zero extra deps) or any GGUF path via `llama-cpp-python`.
 - **Full RAG engine** — 10 ingest loaders (PDF/DOCX/PPTX/XLSX/EPUB/audio+whisper/images+OCR/code/URLs), 3 chunkers, 8 export formats (JSONL/JSON/CSV/MD/Parquet/Chroma/SQLite+FTS5/BM25), C++ hot paths, incremental builds, drop-zone desktop + web UIs.
@@ -112,7 +112,7 @@ See `FEATURES.md` for the full strategy comparison (engram vs HippoRAG vs hybrid
 <details>
 <summary>🧪 Go deep: technical internals</summary>
 
-The README stays short on purpose. Everything — control-vector math, kNN decode gating, `.nengram` shard format, RL scheduler half-life, 2-bits/param capacity law, and the agent-bridge contract — lives in [`TECHNICAL.md`](./TECHNICAL.md).
+The README stays short on purpose. Everything — control-vector math, kNN decode gating, `.nengram` shard format, RL scheduler half-life, 2-bits/param capacity law, and the agent-bridge contract — lives in [`TECHNICAL.md`](./TECHNICAL.md). <-for the beloved nerds
 
 </details>
 
