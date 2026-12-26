@@ -26,6 +26,9 @@ logger = logging.getLogger("rag_engine")
 
 W_REL, W_IMP, W_REC, SPREAD, W_NG = 0.55, 0.20, 0.15, 0.20, 0.30
 
+# query tokens that signal a historical (supersession-aware) recall
+_HISTORICAL_HINTS = ("history", "old", "previous", "supersed", "why did we switch", "used to", "formerly")
+
 
 def find_pack(out_dir):
     """Locate the engram pack in a build dir (jsonl or binary .bpack)."""
@@ -120,6 +123,60 @@ class EngramRetriever:
         return scores
 
     # ---------- scoring ----------
+    # ---------- temporal (supersession) ----------
+    def _is_historical(self, query: str) -> bool:
+        q = (query or "").lower()
+        return any(h in q for h in _HISTORICAL_HINTS)
+
+    def _chain_head(self, eid: str) -> str:
+        """Follow ``superseded_by`` links to the newest (chain-head) engram id."""
+        seen = set()
+        cur = eid
+        while cur in self._by_id:
+            sb = self._by_id[cur].get("superseded_by")
+            if not sb or sb in seen or sb == cur:
+                break
+            seen.add(cur)
+            cur = sb
+        return cur
+
+    def _collapse_chains(self, ranked: list[dict], historical: bool) -> list[dict]:
+        """Collapse supersession chains to the newest engram.
+
+        Non-historical queries return only chain-heads (a superseded engram is
+        replaced by the newest entry that supersedes it). Historical queries
+        keep every engram but annotate supersession.
+        """
+        out: list[dict] = []
+        seen_heads: set[str] = set()
+        for item in ranked:
+            e = item["engram"]
+            head_id = self._chain_head(e["id"])
+            if historical:
+                # keep every engram in the chain (old entries still discoverable)
+                anno = dict(item)
+                anno["engram"] = e
+                if e.get("superseded_by"):
+                    anno["superseded_by"] = e.get("superseded_by")
+                out.append(anno)
+            else:
+                # non-historical: return only chain-heads; a superseded entry is
+                # replaced by the newest entry that supersedes it
+                if e.get("superseded_by"):
+                    head = self._by_id.get(head_id, e)
+                    if head_id in seen_heads:
+                        continue
+                    seen_heads.add(head_id)
+                    out.append({"engram": head, "activation": item["activation"],
+                                "superseded_by": head.get("superseded_by") or None})
+                else:
+                    if head_id in seen_heads:
+                        continue
+                    seen_heads.add(head_id)
+                    out.append({"engram": e, "activation": item["activation"],
+                                "superseded_by": None})
+        return out
+
     def _recency(self, e: dict, now: float) -> float:
         ts = _parse_iso(e.get("last_accessed")) or _parse_iso(e.get("created_at"))
         if ts is None:
@@ -193,7 +250,17 @@ class EngramRetriever:
                 act[eid] = act.get(eid, 0.0) + SPREAD * v
 
         ranked = sorted(pool, key=lambda e: -act[e["id"]])[:k]
-        out = [{"engram": e, "activation": round(act[e["id"]], 4)} for e in ranked]
+        ranked = [{"engram": e, "activation": act[e["id"]]} for e in ranked]
+        historical = self._is_historical(query)
+        out = self._collapse_chains(ranked, historical)
+        # non-historical: superseded engrams carry no weight (chain head returned instead)
+        if not historical:
+            for item in out:
+                if item["engram"].get("superseded_by"):
+                    item["activation"] = 0.0
+        out = [{"engram": item["engram"],
+                "activation": round(item["activation"], 4),
+                "superseded_by": item.get("superseded_by")} for item in out]
         if touch:
             for item in out:
                 e = item["engram"]

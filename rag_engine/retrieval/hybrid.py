@@ -96,11 +96,13 @@ class HybridSearcher:
         vector leg (e.g. `embedder.embed_query`).
     """
 
-    def __init__(self, records: list[dict], embeddings: list | None = None, query_embed_fn: Callable | None = None, text_key: str = "text"):
+    def __init__(self, records: list[dict], embeddings: list | None = None, query_embed_fn: Callable | None = None, text_key: str = "text", cross_encoder: bool = False):
         self.records = records
         self.text_key = text_key
         self.query_embed_fn = query_embed_fn
         self._vecs = None
+        self._ce = None  # lazy sentence-transformers CrossEncoder
+        self.use_cross_encoder = bool(cross_encoder)
         if embeddings is not None and len(embeddings) == len(records):
             try:
                 import numpy as np
@@ -182,6 +184,19 @@ class HybridSearcher:
                 score += 0.05 * cov
                 if len(ql) >= 8 and ql in self._texts[i].lower():
                     score += 0.10  # exact phrase bonus
+                # optional cross-encoder rerank (sentence-transformers, lazy)
+                if self.use_cross_encoder:
+                    try:
+                        ce = self._ce
+                        if ce is None:
+                            from sentence_transformers import CrossEncoder
+                            ce = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+                            self._ce = ce
+                        pairs = [[query, rec["text"]]]
+                        ce_score = float(ce.predict(pairs)[0])
+                        score = 0.7 * score + 0.3 * ce_score
+                    except Exception as e:
+                        logger.debug(f"hybrid: cross-encoder unavailable ({e})")
             rec["score"] = round(score, 4)
             rec["bm25"] = round(bm[i], 4)
             rec["vector_sim"] = round(vsims.get(i, 0.0), 4)

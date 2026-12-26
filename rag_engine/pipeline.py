@@ -14,6 +14,7 @@ from .loaders.video_loader import VideoLoader
 from .loaders.epub_loader import EpubLoader
 from .loaders.url_loader import UrlLoader
 from .loaders.transcript_loader import TranscriptLoader
+from .loaders.youtube_loader import YouTubeLoader, is_youtube
 from .chunking.chunker import Chunker
 from .embeddings.embedder import Embedder
 from .vectorstore.exporter import export_jsonl, export_hf_parquet, export_chroma
@@ -27,7 +28,7 @@ class RAGPipeline:
         self.config = config
         setup_logging(config.log_level)
         self.registry = LoaderRegistry()
-        for loader in [TextLoader(), PdfLoader(), DocxLoader(), PptxLoader(), XlsxLoader(), ImageLoader(), CodeLoader(), VideoLoader(), EpubLoader(), TranscriptLoader()]:
+        for loader in [TextLoader(), PdfLoader(), DocxLoader(), PptxLoader(), XlsxLoader(), ImageLoader(langs=config.ocr_langs), CodeLoader(), VideoLoader(), EpubLoader(), TranscriptLoader()]:
             self.registry.register(loader)
         self.url_loader = UrlLoader()
         self.chunker = Chunker(chunk_size=config.chunk_size, chunk_overlap=config.chunk_overlap, respect_code=config.respect_code_blocks, mode=config.chunk_mode, min_chunk_chars=config.min_chunk_chars)
@@ -220,7 +221,20 @@ class RAGPipeline:
 
         if self.config.url_list:
             logger.info(f"Fetching {len(self.config.url_list)} URLs")
-            docs.extend(self.url_loader.load_urls(self.config.url_list))
+            yt = YouTubeLoader()
+            yt_urls = [u for u in self.config.url_list if yt.can_load_url(u)]
+            other_urls = [u for u in self.config.url_list if not yt.can_load_url(u)]
+            if yt_urls:
+                logger.info(f"  {len(yt_urls)} YouTube URL(s) via yt-dlp")
+                for u in yt_urls:
+                    try:
+                        docs.append(yt.load_url(u))
+                    except Exception as e:
+                        logger.warning(f"YouTube {u}: {e}")
+                        docs.append(Document(content=f"[YouTube] {u}\n[failed: {e}]", source=u, doc_type="video", title=u,
+                                             metadata={"url": u, "error": str(e)}))
+            if other_urls:
+                docs.extend(self.url_loader.load_urls(other_urls))
 
         if errors:
             logger.warning(f"{len(errors)} files had load warnings (see above)")
@@ -307,12 +321,20 @@ class RAGPipeline:
         if not docs:
             return None
 
-        # chunking
+        # chunking (map-reduce over docs when parallel_chunks > 1, for 100k+ file scale)
         all_chunks=[]
-        for doc in tqdm(docs, desc="Chunking"):
-            chunks = self.chunker.chunk_document(doc)
-            all_chunks.extend(chunks)
-        logger.info(f"Created {len(all_chunks)} chunks (mode={self.config.chunk_mode}, size={self.config.chunk_size}, overlap={self.config.chunk_overlap})")
+        if self.config.parallel_chunks > 1 and len(docs) > 1:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+            def _chunk_one(doc):
+                return self.chunker.chunk_document(doc)
+            with ThreadPoolExecutor(max_workers=self.config.parallel_chunks) as ex:
+                futs = [ex.submit(_chunk_one, d) for d in docs]
+                for fut in tqdm(as_completed(futs), total=len(futs), desc="Chunking"):
+                    all_chunks.extend(fut.result())
+        else:
+            for doc in tqdm(docs, desc="Chunking"):
+                all_chunks.extend(self.chunker.chunk_document(doc))
+        logger.info(f"Created {len(all_chunks)} chunks (mode={self.config.chunk_mode}, size={self.config.chunk_size}, overlap={self.config.chunk_overlap}, parallel_chunks={self.config.parallel_chunks})")
 
         # quality: flag tiny/empty (keep code/tables even if small)
         before=len(all_chunks)
@@ -356,7 +378,8 @@ class RAGPipeline:
         if "json" in self.config.output_formats:
             export_json(all_chunks, embeddings, out_path_for("json", "rag_dataset.json"))
         if "csv" in self.config.output_formats:
-            export_csv(all_chunks, embeddings, out_path_for("csv", "rag_dataset.csv"))
+            export_csv(all_chunks, embeddings, out_path_for("csv", "rag_dataset.csv"),
+                       full_embeddings=self.config.csv_full_embeddings)
         if "md" in self.config.output_formats or "markdown" in self.config.output_formats:
             export_md(all_chunks, embeddings, out_path_for("md", "rag_dataset.md"))
         if "hf" in self.config.output_formats or "parquet" in self.config.output_formats:

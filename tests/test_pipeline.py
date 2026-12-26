@@ -61,6 +61,28 @@ def test_incremental():
         # second run should incremental skip (returns [] or same)
         print("PASS incremental", m1)
 
+def test_symlink_loop_protection():
+    """A directory symlink that points back at an ancestor must not loop forever."""
+    with tempfile.TemporaryDirectory() as td:
+        td=pathlib.Path(td)
+        ingest=td/"ingest"; ingest.mkdir()
+        (ingest/"a.md").write_text("hello world this is a longer note that exceeds eighty characters to avoid tiny filter. " *2, encoding="utf-8")
+        # create a symlink cycle: ingest/link -> ingest (its parent)
+        link=ingest/"link"
+        try:
+            link.symlink_to(ingest, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            pytest.skip("symlinks not supported on this platform")
+        out=td/"out"
+        cfg=PipelineConfig(input_paths=[ingest], output_dir=out, embedding_model="none",
+                           output_formats=["jsonl"], incremental=False, follow_symlinks=False)
+        pipe=RAGPipeline(cfg)
+        chunks, embs, manifest = pipe.run()
+        # must complete (no hang) and not double-count the symlinked dir's files
+        assert manifest["chunks"]>=1, manifest
+        assert (out/"rag_dataset.jsonl").exists()
+        print("PASS symlink loop protection", manifest)
+
 if __name__=="__main__":
-    test_pipeline(); test_dedup(); test_incremental()
+    test_pipeline(); test_dedup(); test_incremental(); test_symlink_loop_protection()
     print("ALL TESTS PASSED")

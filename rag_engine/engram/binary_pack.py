@@ -48,7 +48,8 @@ TYPE_CODES = {"semantic": 0, "episodic": 1, "procedural": 2}
 TYPE_NAMES = {v: k for k, v in TYPE_CODES.items()}
 
 _META_KEYS = ("keywords", "entities", "sources", "associations", "tags", "gist",
-              "consolidated", "llm_keywords", "llm_entities")
+              "consolidated", "llm_keywords", "llm_entities",
+              "superseded_by", "supersedes")
 
 
 def _epoch(s) -> int:

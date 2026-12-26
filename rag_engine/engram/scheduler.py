@@ -107,6 +107,36 @@ class EngramScheduler:
         imp = float(e.get("importance", 0.5))
         e["importance"] = round(min(1.0, imp + 0.05 * a * (r - imp)), 4)
 
+    # ---------- dead-chain prune ----------
+    def prune_dead_chains(self, archive: bool = True) -> dict:
+        """Prune superseded engrams that were never rewarded/touched (dead chains).
+
+        A dead chain link is an engram carrying ``superseded_by`` that has
+        never been accessed (access_count == 0) and carries no reward signal.
+        These are archived (reversible) like ordinary pruning.
+        """
+        dead = [e for e in self.retriever.engrams
+                if e.get("superseded_by")
+                and int(e.get("access_count", 0)) == 0
+                and e.get("last_activation") is None
+                and float(e.get("r_ema", 0.0)) == 0.0]
+        if not dead:
+            return {"pruned_dead_chains": 0,
+                    "archive": str(self.pack_path.parent / "engram_pruned.jsonl") if archive else None}
+        keep = [e for e in self.retriever.engrams if e not in dead]
+        if archive:
+            arch = self.pack_path.parent / "engram_pruned.jsonl"
+            with open(arch, "a", encoding="utf-8", newline="") as f:
+                for e in dead:
+                    e["pruned_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                    e["pruned_reason"] = "dead_chain"
+                    f.write(json.dumps(e, ensure_ascii=False) + "\n")
+        self.retriever.engrams = keep
+        self.retriever._by_id = {e["id"]: e for e in keep}
+        logger.info(f"Pruned {len(dead)} dead-chain engrams")
+        return {"pruned_dead_chains": len(dead),
+                "archive": str(self.pack_path.parent / "engram_pruned.jsonl") if archive else None}
+
     # ---------- prune ----------
     def prune(self, threshold: float | None = None, archive: bool = True) -> dict:
         threshold = self.floor if threshold is None else float(threshold)
@@ -135,6 +165,7 @@ class EngramScheduler:
         report.update(rep_re)
         if prune:
             report["prune"] = self.prune()
+        report["prune_dead_chains"] = self.prune_dead_chains()
         report["engrams"] = len(self.retriever.engrams)
         report["stats"] = self.retriever.stats()
         if save:

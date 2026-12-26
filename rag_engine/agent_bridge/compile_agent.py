@@ -21,6 +21,7 @@ from ..engram.retriever import find_pack
 from ..engram.steering import compile_cortex, MockBackend, TransformersBackend
 from ..engram.scheduler import run_cycle as scheduler_cycle
 from ..training.qa import build_qa_dataset
+from ..utils.helpers import estimate_tokens
 from .ingest import iter_agent_chunks, source_files
 
 logger = logging.getLogger("rag_engine")
@@ -42,10 +43,28 @@ def compile_agent_memory(agent_root, out_dir=None, pack_format: str = "binary",
     if not chunks:
         raise ValueError(f"no agent memory found under {agent_root} "
                          f"(need .novium/memory/*.md or .skill/)")
+    # core memory blocks: always-hot tier pinned by the `block: core` entry marker
+    core_blocks = []
+    for c in chunks:
+        if c.metadata.get("block") == "core":
+            tb = int(estimate_tokens(c.text))
+            core_blocks.append({
+                "name": c.metadata.get("entry_id") or c.id,
+                "text": c.text,
+                "budget_tokens": min(tb, 300),
+                "sources": [{"source": c.source, "title": c.title}],
+            })
+    core_path = out_dir / "core_blocks.json"
+    tmp = core_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"core_blocks": core_blocks,
+                               "total_tokens": sum(cb["budget_tokens"] for cb in core_blocks)},
+                              indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(core_path)
     stats = compile_engram(chunks, None, out_dir, consolidate=True,
                            pack_format=pack_format, pack_embed_mode="fp16")
     stats["bridge_version"] = BRIDGE_VERSION
     stats["agent_root"] = str(agent_root)
+    stats["core_blocks"] = len(core_blocks)
     # cortex vectors from the agent's own concepts (behavioral steering)
     if with_cortex:
         try:

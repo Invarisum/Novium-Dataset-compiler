@@ -458,6 +458,29 @@ def cmd_cycle_agent(args):
     return 0
 
 
+def cmd_outcomes_agent(args):
+    from .agent_bridge.outcomes import compute_outcomes, fmt_report
+    report = compute_outcomes(args.agent_root, since_days=args.since)
+    if args.json:
+        print(json.dumps(report, indent=2, default=str))
+    else:
+        print(fmt_report(report))
+    return 0
+
+
+def cmd_route_agent(args):
+    from .agent_bridge.route import route_agent_llm
+    res = route_agent_llm(args.agent_root, args.query, llm=args.llm,
+                          threshold=args.threshold)
+    if res is None:
+        print("error: no skills found under <agent_root>/.skill/skills/",
+              file=sys.stderr)
+        return 2
+    skill, conf = res
+    print(f"{skill}\t{conf:.2f}")
+    return 0
+
+
 # ---------------- parser ----------------
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="novium-ks",
@@ -543,6 +566,22 @@ def main(argv=None):
     p = sub.add_parser("cycle-agent", help="RL decay/reinforce/prune cycle for an agent's memory")
     p.add_argument("agent_root"); p.add_argument("-o", "--out", default=None)
     p.set_defaults(fn=cmd_cycle_agent)
+
+    p = sub.add_parser("outcomes-agent", help="outcomes dashboard over agent route-outcome rewards")
+    p.add_argument("agent_root")
+    p.add_argument("--json", action="store_true", help="machine-readable JSON output")
+    p.add_argument("--since", type=int, default=None, metavar="DAYS",
+                   help="only count rewards from the last N days")
+    p.set_defaults(fn=cmd_outcomes_agent)
+
+    p = sub.add_parser("route-agent", help="route a request to a Novium Agent Skill (SKILL<TAB>CONFIDENCE)")
+    p.add_argument("agent_root")
+    p.add_argument("query")
+    p.add_argument("--threshold", type=float, default=0.35,
+                   help="auto-route threshold (default 0.35, matches router.md)")
+    p.add_argument("--llm", default="none",
+                   help="none|local|openrouter:<model> — gray-zone LLM router (E2, needs E1)")
+    p.set_defaults(fn=cmd_route_agent)
 
     p = sub.add_parser("build-pack", aliases=["pack"], help="compile files/URLs into an engram pack (budgeted, resumable)")
     p.add_argument("name"); p.add_argument("-o", "--out", default="packs")

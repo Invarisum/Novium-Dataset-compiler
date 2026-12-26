@@ -3,7 +3,7 @@ sibling folder when present; skips cleanly otherwise. Guards the repo seam."""
 import json, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-SKILL_ROOT = pathlib.Path(__file__).resolve().parents[2] / "Novium Agent skill"
+SKILL_ROOT = pathlib.Path(__file__).resolve().parents[2] / "Novium Website" / "Novium Agent skill"
 
 def _available():
     return SKILL_ROOT.exists() and (SKILL_ROOT / ".skill").exists()

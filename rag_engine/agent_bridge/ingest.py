@@ -17,10 +17,39 @@ from datetime import datetime, timezone
 from ..chunking.chunker import Chunk
 
 _DATE_RE = re.compile(r"(20\d{2}-\d{2}-\d{2})")
+# leading "- key: value" lines of a structured memory entry
+_ENTRY_FIELD_RE = re.compile(r"^\s*-\s*([A-Za-z_]+)\s*:\s*(.*)\s*$")
+_HISTORICAL_HINTS = ("history", "old", "previous", "supersed", "why did we switch", "used to", "formerly")
 
 
 def _now():
     return time_iso()
+
+
+def _parse_entry_fields(body: str) -> dict:
+    """Extract structured '- key: value' fields from the head of a memory entry.
+
+    Recognises: id, tags, source, status (active | superseded-by <id>).
+    Returns the fields plus the body with the field lines stripped.
+    """
+    fields = {}
+    lines = body.splitlines()
+    keep = []
+    for ln in lines:
+        m = _ENTRY_FIELD_RE.match(ln)
+        if m and not keep:  # only leading field lines count
+            fields[m.group(1).strip()] = m.group(2).strip()
+        else:
+            keep.append(ln)
+    status = fields.get("status", "").strip()
+    superseded_by = ""
+    if status.startswith("superseded-by"):
+        parts = status.split(None, 1)
+        superseded_by = parts[1].strip() if len(parts) > 1 else ""
+        fields["status"] = "superseded"
+    fields["superseded_by"] = superseded_by
+    clean_body = "\n".join(keep).strip()
+    return fields, clean_body
 
 
 def time_iso():
@@ -61,18 +90,28 @@ def iter_agent_chunks(agent_root):
     root = pathlib.Path(agent_root)
     n = 0
 
-    # decisions -> episodic traces
+    # decisions -> episodic traces (with structured entry fields: id/tags/source/status)
     dec = root / ".novium" / "memory" / "decisions.md"
     for head, body in _split_md_entries(dec):
         body = body.strip()
         if len(body) < 20:
             continue
-        date = _DATE_RE.search(head or "") or _DATE_RE.search(body)
+        fields, clean_body = _parse_entry_fields(body)
+        text = f"{head}. {clean_body}" if head else clean_body
+        if len(text) < 20:
+            continue
+        date = _DATE_RE.search(head or "") or _DATE_RE.search(text)
+        entry_id = fields.get("id") or f"dec-{n:06d}"
         n += 1
-        yield _mk(f"dec-{n:06d}", f"{head}. {body}" if head else body, "decision",
-                  "decision", dec, idx=n,
+        yield _mk(entry_id, text, "decision", "decision", dec, idx=n,
                   extra={"at": date.group(1)[:7].replace("-", "-") if date else "",
-                         "date": date.group(1) if date else ""})
+                         "date": date.group(1) if date else "",
+                         "entry_id": entry_id,
+                         "tags": fields.get("tags", ""),
+                         "source": fields.get("source", ""),
+                         "status": fields.get("status", "active"),
+                         "superseded_by": fields.get("superseded_by", ""),
+                         "block": fields.get("block", "")})
 
     # learnings -> one trace per line (sourced)
     learn = root / ".novium" / "memory" / "learnings.md"

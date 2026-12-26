@@ -79,3 +79,20 @@ cat output/.rag_state.json       # files hashes + output_formats
 
 ## REPORTING
 Open issue at `https://github.com/anomalyco/opencode` with `rag_engine` label, include `errors.json` snippet + `manifest.json` + OS (`win32`/`mingw64`), or run `python cli.py --dry-run --log DEBUG` for discovery-only log.
+
+## EXIT / ERROR CODES
+
+Defined in `rag_engine/errors.py`; CLI prints `error[DC-E00n] ...` to stderr.
+
+| Code | Tag | Meaning |
+|---|---|---|
+| 0 | DC-E000 | success |
+| 2 | DC-E002 | usage / input error (bad args, missing input paths or URL file) |
+| 3 | DC-E003 | configuration error (missing/invalid config file or values) |
+| 4 | DC-E004 | nothing to process (no files/URLs found, zero documents loaded) |
+| 5 | DC-E005 | processing failure (pipeline, loaders, chunking, embedding) |
+| 6 | DC-E006 | output / export failure (cannot write dataset/manifest) |
+| 7 | DC-E007 | dependency failure (missing optional package / native accelerator) |
+| 8 | DC-E008 | interrupted (Ctrl+C) |
+
+argparse usage errors also exit 2, matching DC-E002. Unexpected exceptions are mapped by `code_for_exception()` (FileNotFoundError->2, PermissionError/OSError->6, ImportError->7, ValueError->3, else 5).

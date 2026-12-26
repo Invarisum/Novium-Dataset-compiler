@@ -172,24 +172,7 @@ class Chunker:
         if self.mode == "token":
             raw_chunks = self._token_split(text)
         elif self.mode == "semantic" and len(text) > self.chunk_size*2:
-            paras = [p for p in text.split("\n\n") if p.strip()]
-            raw_chunks=[]; cur=""
-            for p in paras:
-                if len(cur)+len(p)+2 <= self.chunk_size:
-                    cur += ("\n\n" if cur else "") + p
-                else:
-                    if cur: raw_chunks.append(cur)
-                    if self.overlap and raw_chunks:
-                        tail=cur[-self.overlap:]
-                        cur = tail + "\n\n" + p
-                    else:
-                        cur=p
-                    if len(cur) > self.chunk_size:
-                        cr = chunk_with_cpp(cur, self.chunk_size, self.overlap)
-                        if cr is not None: raw_chunks.extend(cr)
-                        else: raw_chunks.extend(self._recursive_split(cur))
-                        cur=""
-            if cur: raw_chunks.append(cur)
+            raw_chunks = self._semantic_split(text)
         else:
             if self.respect_code and "```" in text:
                 blocks = self._split_preserving_code(text)
@@ -242,3 +225,52 @@ class Chunker:
             if page_no: meta["page"] = page_no
             chunks.append(Chunk(id=f"{doc_id_prefix}{cid}", text=t, source=source, doc_type=doc.doc_type, title=doc.title, chunk_index=idx, metadata=meta))
         return chunks
+
+    # embedding-aware semantic splitter: groups sentences by cosine similarity,
+    # breaks when similarity drops (needs sentence-transformers; degrades to
+    # paragraph packing when unavailable)
+    def _semantic_split(self, text: str) -> list[str]:
+        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]
+        if not sents:
+            return [text]
+        try:  # sentence-transformers optional
+            from sentence_transformers import SentenceTransformer
+            model = SentenceTransformer("all-MiniLM-L6-v2")
+            embs = model.encode(sents, normalize_embeddings=True, show_progress_bar=False)
+            import numpy as np
+            embs = np.asarray(embs, dtype="float32")
+        except Exception:
+            # degrade to paragraph packing
+            paras = [p for p in text.split("\n\n") if p.strip()]
+            raw_chunks = []; cur = ""
+            for p in paras:
+                if len(cur) + len(p) + 2 <= self.chunk_size:
+                    cur += ("\n\n" if cur else "") + p
+                else:
+                    if cur:
+                        raw_chunks.append(cur)
+                    cur = p
+                if len(cur) > self.chunk_size:
+                    cr = chunk_with_cpp(cur, self.chunk_size, self.overlap)
+                    if cr is not None:
+                        raw_chunks.extend(cr)
+                    else:
+                        raw_chunks.extend(self._recursive_split(cur))
+                    cur = ""
+            if cur:
+                raw_chunks.append(cur)
+            return raw_chunks
+        # greedily pack sentences while adjacent cosine similarity stays high
+        chunks = []; cur = [sents[0]]
+        for i in range(1, len(sents)):
+            sim = float(embs[i - 1] @ embs[i])  # normalized -> cosine
+            cur_text = " ".join(cur + [sents[i]])
+            if sim < 0.45 and len(cur_text) > self.chunk_size * 0.5:
+                chunks.append(" ".join(cur)); cur = [sents[i]]
+            else:
+                cur.append(sents[i])
+                if len(" ".join(cur)) > self.chunk_size:
+                    chunks.append(" ".join(cur[:-1])); cur = [sents[i]]
+        if cur:
+            chunks.append(" ".join(cur))
+        return [c for c in chunks if c.strip()]

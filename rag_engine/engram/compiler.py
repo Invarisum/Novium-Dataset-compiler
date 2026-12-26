@@ -391,8 +391,9 @@ class EngramCompiler:
             emb = None
             if embeddings is not None and write_embedding and i < len(embeddings):
                 emb = [round(float(x), 5) for x in embeddings[i]]
+            sb = c.metadata.get("superseded_by", "")
             traces.append({
-                "id": "eng-" + content_hash(c.text),
+                "id": c.metadata.get("entry_id") or ("eng-" + content_hash(c.text)),
                 "type": typ,
                 "text": c.text,
                 "keywords": kws,
@@ -401,6 +402,8 @@ class EngramCompiler:
                 "strength": 0.5,
                 "embedding": emb,
                 "associations": [],
+                "superseded_by": sb,
+                "supersedes": [],
                 "sources": [{
                     "source": c.source, "title": c.title, "chunk_id": c.id,
                     "doc_type": c.doc_type, "chunk_index": c.chunk_index, "at": month,
@@ -420,6 +423,14 @@ class EngramCompiler:
             else:
                 uniq[t["id"]] = t
         traces = list(uniq.values())
+        # temporal edges: link superseded->supersedes chains by entry id
+        by_id = {e["id"]: e for e in traces}
+        for e in traces:
+            sb = e.get("superseded_by")
+            if sb and sb in by_id and sb != e["id"]:
+                target = by_id[sb]
+                if e["id"] not in target.setdefault("supersedes", []):
+                    target["supersedes"].append(e["id"])
         enrich_stats = None
         if enrich_fn:
             from .enrich import enrich_engrams

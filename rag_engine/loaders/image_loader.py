@@ -16,6 +16,8 @@ except ImportError:
 
 class ImageLoader(BaseLoader):
     supported_exts = {".png",".jpg",".jpeg",".webp",".bmp",".tiff",".tif",".gif",".heic",".heif"}
+    def __init__(self, langs: str = "eng"):
+        self.langs = langs
     def load(self, path: Path):
         text_parts=[]
         ocr_text=""
@@ -49,7 +51,7 @@ class ImageLoader(BaseLoader):
                 import PIL.ImageOps
                 img = PIL.ImageOps.grayscale(img)
             except: pass
-            ocr_text = pytesseract.image_to_string(img, lang="eng")
+            ocr_text = pytesseract.image_to_string(img, lang=self.langs)
             ocr_text = clean_text(ocr_text)
             if ocr_text:
                 text_parts.append(f"[OCR]\n{ocr_text}")

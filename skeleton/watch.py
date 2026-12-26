@@ -4,6 +4,7 @@ Skeleton Folder Watcher - refined: incremental, ignore patterns, debounced, logg
 Drop files into 01_drop_here/ and auto-build to 03_dataset/; no CLI needed.
 """
 import sys, time, json, pathlib, hashlib, logging, os, threading
+logger = logging.getLogger("rag_engine.watch")
 ROOT = pathlib.Path(__file__).resolve().parent
 REPO = ROOT.parent if (ROOT.parent / "rag_engine").exists() else ROOT
 if str(REPO) not in sys.path:
@@ -11,6 +12,7 @@ if str(REPO) not in sys.path:
 
 from rag_engine.config import PipelineConfig
 from rag_engine.pipeline import RAGPipeline
+from rag_engine.engram.scheduler import run_cycle as sched_run_cycle
 from rag_engine.utils.helpers import setup_logging
 
 DROP = ROOT / "01_drop_here"
@@ -98,6 +100,15 @@ def build(force=False):
             _, _, manifest = res
             state["fingerprints"]=fps; state["links"]=links; state["last_build"]=time.time()
             save_state(state)
+            # auto-run the engram decay/RL cycle after each build so the memory
+            # tier stays fresh (watch-loop scheduler)
+            try:
+                from rag_engine.engram.retriever import find_pack
+                if find_pack(OUT):
+                    rep = sched_run_cycle(OUT)
+                    print(f"[watch] scheduler cycle: decayed={rep.get('decayed')} reinforced={rep.get('reinforced')}")
+            except Exception as e:
+                logger.debug(f"watch scheduler cycle skipped: {e}")
             print(f"[watch] Done -> {OUT.resolve()} | {manifest}")
         return res
     except Exception as e:

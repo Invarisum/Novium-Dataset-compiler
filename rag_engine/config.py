@@ -49,10 +49,12 @@ class PipelineConfig:
     incremental: bool = True       # skip unchanged files (needs state file)
     state_path: Path | None = None # .rag_state.json
     parallel_loaders: int = 4      # threads for IO-bound loaders
+    parallel_chunks: int = 1       # 1 = sequential chunking; >1 = thread-pool map-reduce over docs (scale)
     max_chars_per_file: int = 2_000_000  # truncate huge files
     log_level: str = "INFO"
     dry_run: bool = False          # if True, discover + validate only, no write
     follow_symlinks: bool = False  # symlink loop protection
+    csv_full_embeddings: bool | None = None  # None=auto(<2000 full), True=always full, False=preview+sidecar
 
     def validate(self):
         assert self.chunk_size > 100, "chunk_size too small"

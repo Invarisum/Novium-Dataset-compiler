@@ -47,14 +47,25 @@ def export_json(chunks: List[Chunk], embeddings: List[List[float]] | None, out_p
     tmp.replace(out_path)
     logger.info(f"JSON -> {out_path} ({len(data)} records)")
 
-def export_csv(chunks: List[Chunk], embeddings: List[List[float]] | None, out_path: pathlib.Path):
+def export_csv(chunks: List[Chunk], embeddings: List[List[float]] | None, out_path: pathlib.Path,
+               full_embeddings: bool | None = None):
+    """Export chunks to CSV.
+
+    ``full_embeddings``:
+      - None (default): full embeddings when chunks < 2000, else preview + .npy sidecar
+      - True: always write full embeddings (no sidecar)
+      - False: never write full embeddings (preview + .npy sidecar)
+    """
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
     with open(tmp, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, quoting=csv.QUOTE_MINIMAL)
         header=["id","text","source","doc_type","title","chunk_index","metadata","char_len","est_tokens"]
         # include full embedding option: if chunks <500, include full; else truncated preview + separate file
-        include_full = len(chunks) < 2000
+        if full_embeddings is None:
+            include_full = len(chunks) < 2000
+        else:
+            include_full = bool(full_embeddings)
         if embeddings is not None:
             header.append("embedding")
             if not include_full:
